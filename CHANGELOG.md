@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- Left open in the background overnight, the app now moves on to the new day when you come
+  back to it: the week's streak, the calendar and the stamps no longer show yesterday.
+
 ## [1.5.0] - 2026-11-29
 
 ### Added

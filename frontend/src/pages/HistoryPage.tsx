@@ -17,7 +17,8 @@ import {
   shiftMonth,
   weekdayLabels,
 } from '../lib/calendar'
-import { formatDay, formatVolume, localDateString, parseLocalDate, plural } from '../lib/format'
+import { formatDay, formatVolume, parseLocalDate, plural } from '../lib/format'
+import { useToday } from '../lib/today'
 import { useHistoryPrs, useWorkoutSummaries } from '../workout/hooks'
 import type { WorkoutPrs } from '../workout/prs'
 import { PrCount } from '../components/workout/PrBadge'
@@ -25,7 +26,7 @@ import { PrCount } from '../components/workout/PrBadge'
 export function HistoryPage() {
   // Month and selected day live in the URL, so "back" from a workout returns right here.
   const [params, setParams] = useSearchParams()
-  const today = localDateString()
+  const today = useToday()
   const month: Month = isValidMonth(params.get('month')) ? params.get('month')! : currentMonth()
   const { from, to } = monthRange(month)
 
