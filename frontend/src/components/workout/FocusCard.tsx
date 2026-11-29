@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { formatSet, parseReps, parseWeight, weightInputText } from '../../lib/format'
 import { fitFontSize } from '../../lib/fitText'
+import type { WorkoutSet } from '../../data/types'
 import { type NextSet, weightStep } from '../../workout/plan'
 import { useDumbbellMode, weightUnit } from '../../data/dumbbells'
 import { ExerciseThumb } from '../ExerciseImage'
 import { MachineSettings } from '../MachineSettings'
+import { NoteButton } from './SetNote'
 
 type Props = {
   next: NextSet
-  onConfirm: (values: { weight_kg: number; reps: number }) => void
+  onConfirm: (values: { weight_kg: number; reps: number; notes: string | null }) => void
   onSkipExercise?: () => void
 }
 
@@ -29,6 +31,10 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
   // done; after that the ⚙ shows them again.
   const setUp = next.item.sets.some((s) => s.completed_at)
   const [showSettings, setShowSettings] = useState(false)
+  // A note on this set (a twinge, stopped early): any time, saved with the set on Done.
+  const [note, setNote] = useState(next.openSet?.notes ?? null)
+  // Last time's notes on this exercise, so you remember before you lift.
+  const lastNotes = lastTimeNotes(next.item.lastTime)
 
   const repCount = parseReps(reps)
   const weightKg = weight.trim() === '' ? 0 : parseWeight(weight)
@@ -61,6 +67,13 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
             )
           )}
         </div>
+        <NoteButton
+          note={note}
+          what={`set ${next.setNumber}`}
+          exercise={exercise.name}
+          onChange={setNote}
+          className="p-2"
+        />
         {setUp && !showSettings && (
           <button
             type="button"
@@ -84,6 +97,21 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
           </span>
         </div>
       </header>
+      {lastNotes.length > 0 && (
+        <ul aria-label="Notes from last time" className="-mt-2 flex flex-col gap-0.5 text-sm">
+          {lastNotes.map((n) => (
+            <li key={n.label} className="text-neutral-500">
+              Last time, set {n.label}: <span className="italic">{n.text}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {note && (
+        <p className="-mt-2 text-sm">
+          <span className="text-neutral-500">Note on this set: </span>
+          <span className="italic">{note}</span>
+        </p>
+      )}
       {(!setUp || showSettings) && <MachineSettings exerciseId={exercise.id} />}
 
       {/* Weight a little wider than reps (rarely more than 2 digits), so 100 kg fits too. */}
@@ -111,7 +139,7 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
       <button
         type="button"
         disabled={!valid}
-        onClick={() => valid && onConfirm({ weight_kg: weightKg, reps: repCount })}
+        onClick={() => valid && onConfirm({ weight_kg: weightKg, reps: repCount, notes: note })}
         className="btn btn-primary py-4 text-lg"
       >
         ✓ Done
@@ -181,4 +209,13 @@ function Stepper({
       <span className="text-xs text-neutral-500 uppercase">{label}</span>
     </div>
   )
+}
+
+/** The notes on last time's sets of the exercise, with the set's label ("3", or "W"). */
+function lastTimeNotes(sets: WorkoutSet[]): { label: string; text: string }[] {
+  let work = 0
+  return sets.flatMap((s) => {
+    const label = s.is_warmup ? 'W' : String(++work)
+    return s.notes?.trim() ? [{ label, text: s.notes.trim() }] : []
+  })
 }

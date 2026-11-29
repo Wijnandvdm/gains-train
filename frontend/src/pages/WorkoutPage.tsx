@@ -469,7 +469,10 @@ function ActiveWorkout({
     })
   }
 
-  function confirm(target: NextSet, values: { weight_kg: number; reps: number }) {
+  function confirm(
+    target: NextSet,
+    values: { weight_kg: number; reps: number; notes: string | null },
+  ) {
     const completed_at = new Date().toISOString()
     const sets = target.item.sets
     actions.saveSet(

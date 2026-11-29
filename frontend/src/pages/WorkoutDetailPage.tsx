@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { WorkoutDetail, WorkoutSet } from '../data/types'
 import { newSet } from '../data/workouts'
+import { NoteButton } from '../components/workout/SetNote'
 import { ExerciseThumb } from '../components/ExerciseImage'
 import { PrBadge } from '../components/workout/PrBadge'
 import { BackIcon } from '../components/icons'
@@ -215,7 +216,7 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
                 return (
                   <li
                     key={d.set.id}
-                    className="grid grid-cols-[1.5rem_1fr_auto_1fr_auto_2rem] items-center gap-1.5 text-sm"
+                    className="grid grid-cols-[1.5rem_1fr_auto_1fr_auto_1.75rem_2rem] items-center gap-1.5 text-sm"
                   >
                     <span
                       className={`text-center font-semibold ${d.set.is_warmup ? 'text-ticket-900 dark:text-ticket-400' : 'text-neutral-500'}`}
@@ -242,6 +243,13 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
                       className={`${input} ${(parseReps(d.reps) ?? 0) < 1 ? 'border-error-500!' : ''}`}
                     />
                     <span className="text-neutral-500">reps</span>
+                    <NoteButton
+                      note={d.set.notes}
+                      what={`set ${labels[i]}`}
+                      exercise={we.exercise.name}
+                      onChange={(notes) => update({ set: { ...d.set, notes } })}
+                      className="h-8"
+                    />
                     <button
                       type="button"
                       aria-label={`Remove set ${labels[i]}`}
@@ -255,6 +263,11 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
                     >
                       ✕
                     </button>
+                    {d.set.notes && (
+                      <p className="col-span-full truncate pl-8 text-neutral-500 italic">
+                        {d.set.notes}
+                      </p>
+                    )}
                   </li>
                 )
               })}

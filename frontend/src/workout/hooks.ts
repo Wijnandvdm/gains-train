@@ -5,6 +5,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { db } from '../data/db'
+import { earlierNotes } from '../data/notes'
 import type {
   ExerciseSession,
   ExerciseSummary,
@@ -158,4 +159,10 @@ export function useWorkoutActions() {
     }),
     [],
   )
+}
+
+/** Your earlier notes on sets, to suggest when writing one (most used first). */
+export function useEarlierNotes(): string[] {
+  const workouts = useLiveQuery(() => db.workouts.toArray(), [])
+  return useMemo(() => earlierNotes(workouts ?? []), [workouts])
 }

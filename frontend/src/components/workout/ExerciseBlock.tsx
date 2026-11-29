@@ -81,11 +81,12 @@ export function ExerciseBlock({
 
       {sets.length > 0 && (
         <div>
-          <div className="grid grid-cols-[2.25rem_1fr_4.5rem_3.5rem_2.5rem_1.75rem] gap-1.5 px-1 text-xs font-medium text-neutral-500 uppercase">
+          <div className="grid grid-cols-[1.75rem_1fr_4rem_3rem_2.25rem_1.5rem_1.25rem] gap-1 px-1 text-xs font-medium text-neutral-500 uppercase">
             <span className="text-center">Set</span>
             <span>Previous</span>
             <span className="text-center">{unit}</span>
             <span className="text-center">Reps</span>
+            <span />
             <span />
             <span />
           </div>
@@ -97,6 +98,7 @@ export function ExerciseBlock({
                 label={labels[i]!}
                 previous={previous[i]}
                 prs={prs[i]!}
+                exerciseName={exercise.name}
                 onSave={(next) => actions.saveSet(workoutId, next)}
                 onDelete={() => actions.deleteSet(workoutId, set)}
                 onCompleted={() => onSetCompleted(exercise)}
