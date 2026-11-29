@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Tap a PR badge for why it's a PR: 🏆 PR is the heaviest weight yet, PR is the most reps with
+  that weight yet.
+
 ### Fixed
 
 - Left open in the background overnight, the app now moves on to the new day when you come

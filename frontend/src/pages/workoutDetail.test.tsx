@@ -67,6 +67,9 @@ describe('a past workout', () => {
       }),
     ).toHaveTextContent(/^PR$/)
     expect(within(block).getAllByRole('img', { name: /Personal record/ })).toHaveLength(1)
+    // Tap it for why.
+    await userEvent.setup().click(within(block).getByRole('button', { name: /Personal record/ }))
+    expect(within(block).getByRole('note')).toHaveTextContent('Most reps with this weight yet.')
   })
 })
 
