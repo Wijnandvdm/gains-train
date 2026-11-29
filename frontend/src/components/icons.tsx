@@ -67,6 +67,13 @@ export const GearIcon = () => (
   </Icon>
 )
 
+/** A speech bubble: a note on a set. Filled when there is one. */
+export const NoteIcon = ({ filled = false }: { filled?: boolean }) => (
+  <Icon className="h-5 w-5" fill={filled ? 'currentColor' : 'none'}>
+    <path d="M5 4.5h14a1.5 1.5 0 0 1 1.5 1.5v9a1.5 1.5 0 0 1-1.5 1.5h-7.5L7 20v-3.5H5A1.5 1.5 0 0 1 3.5 15V6A1.5 1.5 0 0 1 5 4.5Z" />
+  </Icon>
+)
+
 /** A train ticket with a perforated stub: saves your streak for a short week. */
 export const TicketIcon = (props: SVGProps<SVGSVGElement>) => (
   <Icon {...props}>

@@ -3,6 +3,7 @@ import type { WorkoutSet } from '../../data/types'
 import { formatSet, parseReps, parseWeight, weightInputText } from '../../lib/format'
 import type { PrKind } from '../../workout/prs'
 import { PrBadge } from './PrBadge'
+import { NoteButton } from './SetNote'
 
 type Props = {
   set: WorkoutSet
@@ -12,6 +13,8 @@ type Props = {
   previous: WorkoutSet | undefined
   /** Records this set beat (empty if none). */
   prs: PrKind[]
+  /** For the note dialog's title. */
+  exerciseName: string
   onSave: (set: WorkoutSet) => void
   onDelete: () => void
   onCompleted: () => void
@@ -19,7 +22,16 @@ type Props = {
 
 const toText = weightInputText
 
-export function SetRow({ set, label, previous, prs, onSave, onDelete, onCompleted }: Props) {
+export function SetRow({
+  set,
+  label,
+  previous,
+  prs,
+  exerciseName,
+  onSave,
+  onDelete,
+  onCompleted,
+}: Props) {
   // Typing edits a local draft; it's saved on blur or when ticking (not per keystroke).
   const [weight, setWeight] = useState(toText(set.weight_kg))
   const [reps, setReps] = useState(toText(set.reps))
@@ -66,7 +78,7 @@ export function SetRow({ set, label, previous, prs, onSave, onDelete, onComplete
 
   return (
     <li
-      className={`grid grid-cols-[2.25rem_1fr_4.5rem_3.5rem_2.5rem_1.75rem] items-center gap-1.5 rounded-lg px-1 py-1 ${
+      className={`grid grid-cols-[1.75rem_1fr_4rem_3rem_2.25rem_1.5rem_1.25rem] items-center gap-1 rounded-lg px-1 py-1 ${
         done ? 'bg-done-50 dark:bg-done-900/40' : ''
       }`}
     >
@@ -125,6 +137,13 @@ export function SetRow({ set, label, previous, prs, onSave, onDelete, onComplete
       >
         ✓
       </button>
+      <NoteButton
+        note={set.notes}
+        what={`set ${label}`}
+        exercise={exerciseName}
+        onChange={(notes) => onSave({ ...set, notes })}
+        className="h-9"
+      />
       <button
         type="button"
         onClick={onDelete}
@@ -133,6 +152,11 @@ export function SetRow({ set, label, previous, prs, onSave, onDelete, onComplete
       >
         ×
       </button>
+      {set.notes && (
+        <p className="col-span-full -mt-0.5 truncate pl-8 text-sm text-neutral-500 italic">
+          {set.notes}
+        </p>
+      )}
     </li>
   )
 }

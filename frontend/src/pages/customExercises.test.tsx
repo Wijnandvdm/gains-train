@@ -36,6 +36,8 @@ describe('your own exercises', () => {
 
     const form = within(picker).getByRole('form', { name: 'New exercise' })
     expect(within(form).getByLabelText('Name')).toHaveValue('Hip thrust machine')
+    // The muscles come from the library, a moment later: wait for them before choosing.
+    await within(form).findByRole('option', { name: 'lats' })
     await user.selectOptions(within(form).getByLabelText('Main muscle (optional)'), 'lats')
     await user.click(within(form).getByRole('button', { name: 'Create and add' }))
 

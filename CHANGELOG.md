@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Notes on sets ("left shoulder twinge, stopped early"): the 💬 on the workout card works any
+  time, also before you tap Done; every set in the list has one too, and so does Edit on a past
+  workout. Your earlier notes come up as suggestions (one tap), most used first, and last
+  time's notes show on the card the next time you do the exercise. Backups include them.
+
 ## [1.4.0] - 2026-11-28
 
 ### Added
