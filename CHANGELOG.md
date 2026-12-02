@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-02
+
 ### Added
 
 - Tap a PR badge for why it's a PR: 🏆 PR is the heaviest weight yet, PR is the most reps with
