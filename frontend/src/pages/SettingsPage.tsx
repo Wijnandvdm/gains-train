@@ -13,7 +13,7 @@ import {
 } from '../data/backup'
 import { WEEKLY_TARGETS } from '../data/line'
 import { DEFAULT_SETTINGS } from '../data/db'
-import type { ThemeChoice } from '../data/types'
+import type { ThemeChoice, WeightChange } from '../data/types'
 import { formatClock, formatDay, plural } from '../lib/format'
 import { REST_CHOICES } from '../lib/rest'
 import { useGainsLine } from '../line'
@@ -66,6 +66,25 @@ export function SettingsPage() {
         </label>
         <p className="text-sm text-neutral-500">
           Per-exercise rest times are set on each exercise's card during a workout.
+        </p>
+      </Card>
+
+      <Card title="During a workout">
+        <label className="flex items-center justify-between gap-3 text-sm">
+          When you change the weight during an exercise
+          <select
+            value={settings?.weight_change ?? DEFAULT_SETTINGS.weight_change}
+            onChange={(e) => void updateSettings({ weight_change: e.target.value as WeightChange })}
+            className="input w-auto py-1 text-base"
+          >
+            <option value="ask">Ask</option>
+            <option value="keep">Keep it</option>
+            <option value="never">Don't keep it</option>
+          </select>
+        </label>
+        <p className="text-sm text-neutral-500">
+          Keep it: the rest of the exercise's sets start at the new weight. Don't keep it: they stay
+          as planned, from last time.
         </p>
       </Card>
 

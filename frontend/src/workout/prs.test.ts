@@ -49,6 +49,20 @@ describe('detectPRs', () => {
     ])
   })
 
+  it('never has a better 1RM alone: without a heavier weight, it is always more reps', () => {
+    // The badge's bubble relies on this: no cup means "Most reps with this weight yet".
+    let seed = 1
+    const random = (n: number) => ((seed = (seed * 16807) % 2147483647) % n) + 1
+    for (let i = 0; i < 2000; i++) {
+      const earlier = Array.from({ length: random(6) }, () => ({
+        weight: random(40) * 2.5,
+        reps: random(15),
+      }))
+      const kinds = detectPRs({ weight: random(40) * 2.5, reps: random(15) }, null, earlier)
+      if (kinds.includes('e1rm')) expect(kinds).toContainEqual(expect.stringMatching(/weight|reps/))
+    }
+  })
+
   it('ignores rounding noise in the records', () => {
     const rounded = { ...RECORDS, best_e1rm_kg: 125.99 } // 90 × 12 = 126 exactly
     expect(detectPRs({ weight: 90, reps: 12 }, rounded, [])).toEqual([])

@@ -124,6 +124,9 @@ describe('personal records', () => {
         name: 'Personal record: Heaviest weight, Best estimated 1RM',
       }),
     ).toHaveTextContent('🏆 PR')
+    // Tap it for why.
+    await user.click(within(block).getByRole('button', { name: /Personal record/ }))
+    expect(within(block).getByRole('note')).toHaveTextContent('Heaviest weight yet.')
 
     // Same again: it only ties the set before it, so no second badge.
     await user.click(within(block).getByRole('button', { name: '+ Add set' }))

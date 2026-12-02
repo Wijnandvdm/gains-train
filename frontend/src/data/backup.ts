@@ -236,6 +236,7 @@ async function backupToZip(backup: Backup): Promise<Uint8Array> {
     theme: s.theme,
     rest_timer_enabled: yesNo(s.rest_timer_enabled),
     default_rest_seconds: text(s.default_rest_seconds),
+    weight_change: s.weight_change,
     weekly_target: text(s.weekly_target),
     depot_weeks: s.depot_weeks.join(LIST),
     backup_reminder_months: text(s.backup_reminder_months),
@@ -425,6 +426,10 @@ async function zipToBackup(bytes: Uint8Array): Promise<Backup> {
       default_rest_seconds:
         num(setting.default_rest_seconds, 'default_rest_seconds') ??
         DEFAULT_SETTINGS.default_rest_seconds,
+      weight_change:
+        setting.weight_change === 'keep' || setting.weight_change === 'never'
+          ? setting.weight_change
+          : 'ask',
       weekly_target: num(setting.weekly_target, 'weekly_target') ?? DEFAULT_SETTINGS.weekly_target,
       depot_weeks: list(setting.depot_weeks),
       backup_reminder_months:

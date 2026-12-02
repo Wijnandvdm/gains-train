@@ -66,6 +66,15 @@ describe('nextSet', () => {
     expect(next.prefill).toEqual({ weight: 82.5, reps: 11 }) // same as set 1 today
   })
 
+  it('uses a weight you kept for the rest of the sets, over last time', () => {
+    const plan = [item({ lastTime: LAST_ROWS, sets: [s(85, 12)] })]
+    expect(nextSet(plan, new Set())!.prefill).toEqual({ weight: 80, reps: 10 }) // as planned
+    expect(nextSet(plan, new Set(), new Map([['rows', 85]]))!.prefill).toEqual({
+      weight: 85,
+      reps: 10, // the reps still follow last time
+    })
+  })
+
   it('fills an open row, keeping what was typed into it', () => {
     const open = s(90, null, { done: false, id: 'open' })
     const next = nextSet([item({ lastTime: LAST_ROWS, sets: [s(80, 12), open] })], new Set())!

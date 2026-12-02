@@ -13,6 +13,7 @@ import {
 } from 'recharts'
 import type { SessionPoint } from '../data/types'
 import { defaultRange, inRange, rangeChoices, type TimeRange } from '../lib/timeRange'
+import { useToday } from '../lib/today'
 import {
   formatDay,
   formatE1rm,
@@ -53,7 +54,7 @@ export default function ProgressChart({ sessions }: { sessions: SessionPoint[] }
   const [metric, setMetric] = useState<Metric>('volume')
   const { title, value, format } = METRICS[metric]
   // Time filters only once there's more than 3 months to filter; the table follows them.
-  const today = localDateString()
+  const today = useToday()
   const choices = rangeChoices(sessions[0]?.performed_on ?? today, today)
   const [picked, setPicked] = useState<TimeRange | null>(null)
   const range = picked ?? defaultRange(choices)

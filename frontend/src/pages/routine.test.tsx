@@ -104,7 +104,25 @@ describe('minimal clicks (routine)', () => {
     })
     renderApp('/workout')
     await expectCard('Seated Cable Rows', '1 of 3', '15', '8')
-    expect(within(card()).getByText('last time 10 × 12 → 15 × 8')).toBeVisible()
+    // Not last time (that's prefilled), but your best: a link to the workout it was in.
+    expect(await within(card()).findByRole('link', { name: 'best 15 × 8' })).toHaveAttribute(
+      'href',
+      '/history/up',
+    )
+  })
+
+  it('shows your best on the card, also when you beat it today', async () => {
+    await seedDevice({ routine: DAY2_ROUTINE, workouts: [LAST_DAY2] }) // 80 × 12
+    const user = userEvent.setup()
+    renderApp('/workout')
+    await expectCard('Seated Cable Rows', '1 of 3', '80', '12')
+    expect(await within(card()).findByRole('link', { name: 'best 80 × 12' })).toBeVisible()
+
+    const kg = within(card()).getByLabelText('kg')
+    await user.clear(kg)
+    await user.type(kg, '85')
+    await user.click(within(card()).getByRole('button', { name: '✓ Done' }))
+    await waitFor(() => expect(within(card()).getByText('best 85 × 12 (today)')).toBeVisible())
   })
 
   it('can skip an exercise', async () => {

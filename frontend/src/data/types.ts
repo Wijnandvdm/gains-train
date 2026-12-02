@@ -108,11 +108,18 @@ export type Routine = { days: RoutineDay[]; next_day_id: string | null }
 /** Light or dark: like the rest of the phone, or always light or always dark. */
 export type ThemeChoice = 'phone' | 'light' | 'dark'
 
+/**
+ * When you change the weight during an exercise (set 2 at 20 kg after 10): ask whether to keep
+ * it for the rest of the sets, always keep it, or never (the sets stay as planned).
+ */
+export type WeightChange = 'ask' | 'keep' | 'never'
+
 export type Settings = {
   setup_completed_at: string | null
   theme: ThemeChoice
   rest_timer_enabled: boolean
   default_rest_seconds: number
+  weight_change: WeightChange
   /** Your weekly goal: rides a week that count for the streak on the Gains Line. */
   weekly_target: number
   /** Weeks parked in the depot (their Mondays): holiday or injury, the streak waits. */

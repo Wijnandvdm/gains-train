@@ -8,6 +8,22 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Tap a PR badge for why it's a PR: 🏆 PR is the heaviest weight yet, PR is the most reps with
+  that weight yet.
+- Your best on the workout card: your heaviest set ever, instead of last time's (the numbers
+  are filled in from last time anyway). Tap it to open the workout it was in, e.g. to fix a
+  typo with Edit; beat it, and it shows today's.
+- Change the weight during an exercise (set 2 at 20 kg after 10), and the app asks whether to
+  keep it for the rest of the sets: one tap. Or always keep it, or never ask again; you can
+  change that in Settings → During a workout. Backups include it.
+
+### Fixed
+
+- Left open in the background overnight, the app now moves on to the new day when you come
+  back to it: the week's streak, the calendar and the stamps no longer show yesterday.
+
 ## [1.5.0] - 2026-11-29
 
 ### Added

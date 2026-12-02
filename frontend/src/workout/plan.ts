@@ -45,7 +45,15 @@ export function plannedSetCount(item: PlannedExercise): number {
   return Math.max(fromPlan, workSets(item.sets).length)
 }
 
-export function nextSet(plan: PlannedExercise[], skipped: ReadonlySet<string>): NextSet | null {
+/**
+ * `kept`: weights you chose to keep for the rest of an exercise's sets today (by item key), after
+ * changing the weight during it.
+ */
+export function nextSet(
+  plan: PlannedExercise[],
+  skipped: ReadonlySet<string>,
+  kept: ReadonlyMap<string, number> = new Map(),
+): NextSet | null {
   for (const item of plan) {
     if (skipped.has(item.key)) continue
     const work = workSets(item.sets)
@@ -74,9 +82,13 @@ export function nextSet(plan: PlannedExercise[], skipped: ReadonlySet<string>): 
       movedUp,
       openSet,
       prefill: {
-        // Anything typed into the open row wins; then last time's same set; then the
-        // set before it today; then last time's final set.
-        weight: openSet?.weight_kg ?? (start ?? previous ?? fallback)?.weight_kg ?? null,
+        // Anything typed into the open row wins; then a weight you kept today; then last
+        // time's same set; then the set before it today; then last time's final set.
+        weight:
+          openSet?.weight_kg ??
+          kept.get(item.key) ??
+          (start ?? previous ?? fallback)?.weight_kg ??
+          null,
         reps: openSet?.reps ?? (start ?? previous ?? fallback)?.reps ?? null,
       },
     }

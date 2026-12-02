@@ -1,17 +1,23 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { formatSet, parseReps, parseWeight, weightInputText } from '../../lib/format'
 import { fitFontSize } from '../../lib/fitText'
-import type { WorkoutSet } from '../../data/types'
+import type { SetRecord, WorkoutSet } from '../../data/types'
 import { type NextSet, weightStep } from '../../workout/plan'
 import { useDumbbellMode, weightUnit } from '../../data/dumbbells'
 import { ExerciseThumb } from '../ExerciseImage'
 import { MachineSettings } from '../MachineSettings'
+import { useExerciseStats } from '../../stats'
 import { NoteButton } from './SetNote'
+
+type KeepAnswer = 'yes' | 'no' | 'always' | 'never'
 
 type Props = {
   next: NextSet
   onConfirm: (values: { weight_kg: number; reps: number; notes: string | null }) => void
   onSkipExercise?: () => void
+  /** You changed the weight on the set before: keep it for the rest of the sets? */
+  askKeep?: { weight: number; onAnswer: (answer: KeepAnswer) => void } | null
 }
 
 const toText = weightInputText
@@ -20,7 +26,7 @@ const toText = weightInputText
  * The set to do now, prefilled from last time: one tap on ✓ logs it. Mount it with a
  * key per set (see WorkoutPage) so the prefill resets when the next set comes up.
  */
-export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
+export function FocusCard({ next, onConfirm, onSkipExercise, askKeep }: Props) {
   const { exercise } = next.item
   const [weight, setWeight] = useState(toText(next.prefill.weight))
   const [reps, setReps] = useState(toText(next.prefill.reps))
@@ -35,6 +41,8 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
   const [note, setNote] = useState(next.openSet?.notes ?? null)
   // Last time's notes on this exercise, so you remember before you lift.
   const lastNotes = lastTimeNotes(next.item.lastTime)
+  // Your heaviest set ever, to beat (the numbers to do are prefilled from last time already).
+  const best = heaviest(useExerciseStats(exercise.id).data?.records?.heaviest, next.item.sets)
 
   const repCount = parseReps(reps)
   const weightKg = weight.trim() === '' ? 0 : parseWeight(weight)
@@ -54,18 +62,20 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
         <ExerciseThumb exercise={exercise} />
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-lg leading-snug font-semibold">{exercise.name}</p>
-          {next.movedUp ? (
-            <p className="text-sm text-neutral-500">
-              last time {formatSet(next.movedUp.first.weight_kg, next.movedUp.first.reps)} →{' '}
-              {formatSet(next.movedUp.final.weight_kg, next.movedUp.final.reps)}
-            </p>
-          ) : (
-            next.previous && (
+          {best &&
+            (best.workout_id ? (
+              // Tap through to the workout it was, to fix it with Edit when it was a typo.
+              <Link
+                to={`/history/${best.workout_id}`}
+                className="text-sm text-neutral-500 underline decoration-dotted underline-offset-2"
+              >
+                best {formatSet(best.weight_kg, best.reps)}
+              </Link>
+            ) : (
               <p className="text-sm text-neutral-500">
-                last time {formatSet(next.previous.weight_kg, next.previous.reps)}
+                best {formatSet(best.weight_kg, best.reps)} (today)
               </p>
-            )
-          )}
+            ))}
         </div>
         <NoteButton
           note={note}
@@ -113,6 +123,7 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
         </p>
       )}
       {(!setUp || showSettings) && <MachineSettings exerciseId={exercise.id} />}
+      {askKeep && <KeepWeight {...askKeep} unit={unit} />}
 
       {/* Weight a little wider than reps (rarely more than 2 digits), so 100 kg fits too. */}
       <div className="grid grid-cols-[1.15fr_1fr] gap-2">
@@ -155,6 +166,45 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
         </button>
       )}
     </section>
+  )
+}
+
+/** "Keep 20 kg for the rest of the sets?": one tap, or remember the answer for good. */
+function KeepWeight({
+  weight,
+  unit,
+  onAnswer,
+}: {
+  weight: number
+  unit: string
+  onAnswer: (answer: KeepAnswer) => void
+}) {
+  const kg = `${weightInputText(weight)} ${unit}`
+  const link = 'text-neutral-500 underline'
+  return (
+    <div
+      role="group"
+      aria-label="Keep the weight"
+      className="-mt-1 flex flex-col gap-2 rounded-lg bg-neutral-100 p-3 text-sm dark:bg-neutral-800"
+    >
+      <p className="font-medium">Keep {kg} for the rest of the sets?</p>
+      <div className="flex gap-2">
+        <button type="button" className="btn btn-primary flex-1" onClick={() => onAnswer('yes')}>
+          Keep {kg}
+        </button>
+        <button type="button" className="btn flex-1" onClick={() => onAnswer('no')}>
+          No
+        </button>
+      </div>
+      <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
+        <button type="button" className={link} onClick={() => onAnswer('always')}>
+          Always keep it, don't ask
+        </button>
+        <button type="button" className={link} onClick={() => onAnswer('never')}>
+          Never ask again
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -209,6 +259,26 @@ function Stepper({
       <span className="text-xs text-neutral-500 uppercase">{label}</span>
     </div>
   )
+}
+
+/**
+ * The heaviest set ever (then the most reps at that weight): from your finished workouts, or
+ * from today's done sets when one beat it (without a workout to open).
+ */
+type Best = Pick<SetRecord, 'weight_kg' | 'reps'> & { workout_id: string | null }
+function heaviest(record: SetRecord | undefined, today: WorkoutSet[]): Best | undefined {
+  let best: Best | undefined = record
+  for (const s of today) {
+    if (!s.completed_at || s.is_warmup || s.weight_kg === null || s.reps === null || s.reps < 1)
+      continue
+    if (
+      !best ||
+      s.weight_kg > best.weight_kg ||
+      (s.weight_kg === best.weight_kg && s.reps > best.reps)
+    )
+      best = { weight_kg: s.weight_kg, reps: s.reps, workout_id: null }
+  }
+  return best
 }
 
 /** The notes on last time's sets of the exercise, with the set's label ("3", or "W"). */
