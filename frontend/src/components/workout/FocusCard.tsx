@@ -1,11 +1,13 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { formatSet, parseReps, parseWeight, weightInputText } from '../../lib/format'
 import { fitFontSize } from '../../lib/fitText'
-import type { WorkoutSet } from '../../data/types'
+import type { SetRecord, WorkoutSet } from '../../data/types'
 import { type NextSet, weightStep } from '../../workout/plan'
 import { useDumbbellMode, weightUnit } from '../../data/dumbbells'
 import { ExerciseThumb } from '../ExerciseImage'
 import { MachineSettings } from '../MachineSettings'
+import { useExerciseStats } from '../../stats'
 import { NoteButton } from './SetNote'
 
 type Props = {
@@ -35,6 +37,8 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
   const [note, setNote] = useState(next.openSet?.notes ?? null)
   // Last time's notes on this exercise, so you remember before you lift.
   const lastNotes = lastTimeNotes(next.item.lastTime)
+  // Your heaviest set ever, to beat (the numbers to do are prefilled from last time already).
+  const best = heaviest(useExerciseStats(exercise.id).data?.records?.heaviest, next.item.sets)
 
   const repCount = parseReps(reps)
   const weightKg = weight.trim() === '' ? 0 : parseWeight(weight)
@@ -54,18 +58,20 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
         <ExerciseThumb exercise={exercise} />
         <div className="min-w-0 flex-1">
           <p className="line-clamp-2 text-lg leading-snug font-semibold">{exercise.name}</p>
-          {next.movedUp ? (
-            <p className="text-sm text-neutral-500">
-              last time {formatSet(next.movedUp.first.weight_kg, next.movedUp.first.reps)} →{' '}
-              {formatSet(next.movedUp.final.weight_kg, next.movedUp.final.reps)}
-            </p>
-          ) : (
-            next.previous && (
+          {best &&
+            (best.workout_id ? (
+              // Tap through to the workout it was, to fix it with Edit when it was a typo.
+              <Link
+                to={`/history/${best.workout_id}`}
+                className="text-sm text-neutral-500 underline decoration-dotted underline-offset-2"
+              >
+                best {formatSet(best.weight_kg, best.reps)}
+              </Link>
+            ) : (
               <p className="text-sm text-neutral-500">
-                last time {formatSet(next.previous.weight_kg, next.previous.reps)}
+                best {formatSet(best.weight_kg, best.reps)} (today)
               </p>
-            )
-          )}
+            ))}
         </div>
         <NoteButton
           note={note}
@@ -209,6 +215,26 @@ function Stepper({
       <span className="text-xs text-neutral-500 uppercase">{label}</span>
     </div>
   )
+}
+
+/**
+ * The heaviest set ever (then the most reps at that weight): from your finished workouts, or
+ * from today's done sets when one beat it (without a workout to open).
+ */
+type Best = Pick<SetRecord, 'weight_kg' | 'reps'> & { workout_id: string | null }
+function heaviest(record: SetRecord | undefined, today: WorkoutSet[]): Best | undefined {
+  let best: Best | undefined = record
+  for (const s of today) {
+    if (!s.completed_at || s.is_warmup || s.weight_kg === null || s.reps === null || s.reps < 1)
+      continue
+    if (
+      !best ||
+      s.weight_kg > best.weight_kg ||
+      (s.weight_kg === best.weight_kg && s.reps > best.reps)
+    )
+      best = { weight_kg: s.weight_kg, reps: s.reps, workout_id: null }
+  }
+  return best
 }
 
 /** The notes on last time's sets of the exercise, with the set's label ("3", or "W"). */

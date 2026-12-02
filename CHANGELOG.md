@@ -12,6 +12,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - Tap a PR badge for why it's a PR: 🏆 PR is the heaviest weight yet, PR is the most reps with
   that weight yet.
+- Your best on the workout card: your heaviest set ever, instead of last time's (the numbers
+  are filled in from last time anyway). Tap it to open the workout it was in, e.g. to fix a
+  typo with Edit; beat it, and it shows today's.
 
 ### Fixed
 

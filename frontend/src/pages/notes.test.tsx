@@ -40,7 +40,7 @@ describe('notes on sets', () => {
     await user.click(within(card()).getByRole('button', { name: 'Add a note on set 1' }))
     expect(dialog()).toHaveAccessibleName('Note on set 1 · Seated Cable Rows')
     expect(
-      within(dialog()).getByRole('button', { name: 'Left shoulder twinge' }), // an earlier note
+      await within(dialog()).findByRole('button', { name: 'Left shoulder twinge' }), // an earlier note
     ).toBeVisible()
     await user.type(within(dialog()).getByLabelText('Note'), 'Stopped early, grip')
     await user.click(within(dialog()).getByRole('button', { name: 'Save' }))
@@ -66,7 +66,8 @@ describe('notes on sets', () => {
       expect(within(block()).getByRole('button', { name: 'Add a note on set 1' })).toBeVisible(),
     )
     await user.click(within(block()).getByRole('button', { name: 'Add a note on set 1' }))
-    await user.click(within(dialog()).getByRole('button', { name: 'Left shoulder twinge' }))
+    // The earlier notes load a moment after the sheet opens.
+    await user.click(await within(dialog()).findByRole('button', { name: 'Left shoulder twinge' }))
     await waitFor(async () => expect(await notesNow()).toEqual(['Left shoulder twinge']))
     // Under the set, and the 💬 is filled in.
     await waitFor(() => expect(within(block()).getByText('Left shoulder twinge')).toBeVisible())
