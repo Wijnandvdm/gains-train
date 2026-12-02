@@ -30,6 +30,13 @@ import { StampBadge } from '../components/Passport'
 import { usePassport } from '../passport'
 import { useExerciseRestTimer } from '../preferences'
 import { useSkipped } from '../workout/skipped'
+import {
+  changedWeight,
+  handOverChange,
+  takeHandedOverChange,
+  useKeptWeights,
+} from '../workout/kept'
+import { getSettings, updateSettings } from '../data/db'
 
 export function WorkoutPage() {
   const active = useActiveWorkout()
@@ -238,6 +245,9 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
           key={focusKey(next)}
           next={next}
           onConfirm={(values) => {
+            if (changedWeight(next, values.weight_kg)) {
+              handOverChange(next.item.exercise.id, values.weight_kg)
+            }
             actions.startDay(day, values)
             // Picked up by the workout screen that replaces this one.
             restTimer.startFor(day.exercises[0]!.exercise)
@@ -405,6 +415,7 @@ function ActiveWorkout({
   const restTimer = useExerciseRestTimer()
   const [picking, setPicking] = useState(false)
   const [skipped, skip] = useSkipped(workout.id)
+  const [kept, keep] = useKeptWeights(workout.id)
   const minutes = useElapsedMinutes(workout.started_at)
   const lastTimes = useLastTimes(workout.exercises.map((we) => we.exercise.id))
 
@@ -417,7 +428,7 @@ function ActiveWorkout({
     sets: we.sets,
     lastTime: lastTimes.get(we.exercise.id) ?? [],
   }))
-  const next = nextSet(plan, skipped)
+  const next = nextSet(plan, skipped, kept)
 
   const allSets = workout.exercises.flatMap((we) => we.sets)
   const doneSets = allSets.filter((s) => s.completed_at).length
@@ -469,10 +480,37 @@ function ActiveWorkout({
     })
   }
 
+  // You changed the weight during an exercise: keep it for the rest of its sets? Asked on the
+  // next set's card, until that set is done.
+  const [keepAsked, setKeepAsked] = useState<{
+    key: string
+    weight: number
+    atSets: number
+  } | null>(null)
+  async function weightChanged(key: string, weight: number, atSets: number) {
+    // From the database: right after the workout starts, useSettings may not have loaded yet.
+    const mode = (await getSettings()).weight_change
+    if (mode === 'keep') keep(key, weight)
+    if (mode === 'ask') setKeepAsked({ key, weight, atSets })
+  }
+  // Changed on the first set, on the "up next" card that started this workout.
+  useEffect(() => {
+    const change = takeHandedOverChange()
+    const item = change && plan.find((p) => p.exercise.id === change.exerciseId)
+    if (change && item) void weightChanged(item.key, change.weight, 1)
+    // Once, when the workout screen takes over.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  const askKeep =
+    keepAsked?.atSets === doneSets && keepAsked.key === next?.item.key ? keepAsked : null
+
   function confirm(
     target: NextSet,
     values: { weight_kg: number; reps: number; notes: string | null },
   ) {
+    if (changedWeight(target, values.weight_kg)) {
+      void weightChanged(target.item.key, values.weight_kg, doneSets + 1)
+    }
     const completed_at = new Date().toISOString()
     const sets = target.item.sets
     actions.saveSet(
@@ -550,6 +588,17 @@ function ActiveWorkout({
           next={next}
           onConfirm={(values) => confirm(next, values)}
           onSkipExercise={() => skip(next.item.key)}
+          askKeep={
+            askKeep && {
+              weight: askKeep.weight,
+              onAnswer: (answer) => {
+                setKeepAsked(null)
+                if (answer === 'yes' || answer === 'always') keep(askKeep.key, askKeep.weight)
+                if (answer === 'always') void updateSettings({ weight_change: 'keep' })
+                if (answer === 'never') void updateSettings({ weight_change: 'never' })
+              },
+            }
+          }
         />
       ) : (
         workout.exercises.length > 0 && (

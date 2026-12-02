@@ -56,6 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'phone',
   rest_timer_enabled: true,
   default_rest_seconds: DEFAULT_REST_SECONDS,
+  weight_change: 'ask',
   weekly_target: DEFAULT_WEEKLY_TARGET,
   depot_weeks: [],
   last_backup_at: null,

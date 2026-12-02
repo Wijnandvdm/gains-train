@@ -10,10 +10,14 @@ import { MachineSettings } from '../MachineSettings'
 import { useExerciseStats } from '../../stats'
 import { NoteButton } from './SetNote'
 
+type KeepAnswer = 'yes' | 'no' | 'always' | 'never'
+
 type Props = {
   next: NextSet
   onConfirm: (values: { weight_kg: number; reps: number; notes: string | null }) => void
   onSkipExercise?: () => void
+  /** You changed the weight on the set before: keep it for the rest of the sets? */
+  askKeep?: { weight: number; onAnswer: (answer: KeepAnswer) => void } | null
 }
 
 const toText = weightInputText
@@ -22,7 +26,7 @@ const toText = weightInputText
  * The set to do now, prefilled from last time: one tap on ✓ logs it. Mount it with a
  * key per set (see WorkoutPage) so the prefill resets when the next set comes up.
  */
-export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
+export function FocusCard({ next, onConfirm, onSkipExercise, askKeep }: Props) {
   const { exercise } = next.item
   const [weight, setWeight] = useState(toText(next.prefill.weight))
   const [reps, setReps] = useState(toText(next.prefill.reps))
@@ -119,6 +123,7 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
         </p>
       )}
       {(!setUp || showSettings) && <MachineSettings exerciseId={exercise.id} />}
+      {askKeep && <KeepWeight {...askKeep} unit={unit} />}
 
       {/* Weight a little wider than reps (rarely more than 2 digits), so 100 kg fits too. */}
       <div className="grid grid-cols-[1.15fr_1fr] gap-2">
@@ -161,6 +166,45 @@ export function FocusCard({ next, onConfirm, onSkipExercise }: Props) {
         </button>
       )}
     </section>
+  )
+}
+
+/** "Keep 20 kg for the rest of the sets?": one tap, or remember the answer for good. */
+function KeepWeight({
+  weight,
+  unit,
+  onAnswer,
+}: {
+  weight: number
+  unit: string
+  onAnswer: (answer: KeepAnswer) => void
+}) {
+  const kg = `${weightInputText(weight)} ${unit}`
+  const link = 'text-neutral-500 underline'
+  return (
+    <div
+      role="group"
+      aria-label="Keep the weight"
+      className="-mt-1 flex flex-col gap-2 rounded-lg bg-neutral-100 p-3 text-sm dark:bg-neutral-800"
+    >
+      <p className="font-medium">Keep {kg} for the rest of the sets?</p>
+      <div className="flex gap-2">
+        <button type="button" className="btn btn-primary flex-1" onClick={() => onAnswer('yes')}>
+          Keep {kg}
+        </button>
+        <button type="button" className="btn flex-1" onClick={() => onAnswer('no')}>
+          No
+        </button>
+      </div>
+      <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs">
+        <button type="button" className={link} onClick={() => onAnswer('always')}>
+          Always keep it, don't ask
+        </button>
+        <button type="button" className={link} onClick={() => onAnswer('never')}>
+          Never ask again
+        </button>
+      </div>
+    </div>
   )
 }
 
