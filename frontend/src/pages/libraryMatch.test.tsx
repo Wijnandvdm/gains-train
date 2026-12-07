@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
 import { PULLDOWN, ROW, seedDevice, set, workout } from '../test/device'
 import { libraryExercise } from '../test/library'
@@ -53,5 +53,31 @@ describe('a new library exercise that looks like one of yours', () => {
       expect(screen.queryByRole('region', { name: 'New in the library' })).toBeNull(),
     )
     expect((await db.workouts.get('a'))!.exercise_ids).toEqual([MINE.id])
+  })
+})
+
+describe('moving one of your exercises to a library one yourself', () => {
+  it('moves your history from the exercise page, after you pick and confirm', async () => {
+    await seed()
+    await db.kv.delete('librarySuggestions') // nothing asked: you go and do it yourself
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = userEvent.setup()
+    renderApp(`/exercises/${MINE.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Move to a library exercise' }))
+    const picker = await screen.findByRole('dialog', { name: 'Move to a library exercise' })
+    await user.type(within(picker).getByRole('searchbox'), 'hip')
+    // Only the library's: not your own exercise, and no "+ Create" row.
+    await user.click(await within(picker).findByRole('button', { name: /Machine Hip Thrust/ }))
+    expect(within(picker).queryByRole('button', { name: /Hip thrust machine|Create/ })).toBeNull()
+
+    expect(confirm).toHaveBeenCalledWith(
+      'Move your 2 workouts and records to “Machine Hip Thrust”? “Hip thrust machine” goes away.',
+    )
+    // You land on the library exercise, with your workouts.
+    expect(await screen.findByRole('heading', { name: 'Machine Hip Thrust' })).toBeVisible()
+    expect((await db.workouts.get('a'))!.exercise_ids).toEqual([NEW.id])
+    expect(await db.customExercises.count()).toBe(0)
+    confirm.mockRestore()
   })
 })

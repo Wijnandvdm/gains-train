@@ -6,7 +6,11 @@ import {
   deleteCustomExercise,
   updateCustomExercise,
 } from '../data/customExercises'
+import { db } from '../data/db'
+import { answerSuggestion } from '../data/migrate'
 import type { ExerciseSummary } from '../data/types'
+import { plural } from '../lib/format'
+import { ExercisePicker } from '../components/workout/ExercisePicker'
 import { CustomExerciseForm } from '../components/CustomExerciseForm'
 import { DumbbellChoice } from '../components/DumbbellChoice'
 import { MachineSettings } from '../components/MachineSettings'
@@ -124,12 +128,25 @@ function Exercise({ exercise }: { exercise: ExerciseSummary }) {
   )
 }
 
-/** Your own exercise: change it (name, muscle), or delete it while unused. */
+/**
+ * Your own exercise: change it (name, muscle), move everything of yours to a library exercise
+ * it turns out to be, or delete it while unused.
+ */
 function CustomControls({ exercise }: { exercise: ExerciseSummary }) {
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const use = useLiveQuery(() => customExerciseUse(exercise.id), [exercise.id])
   const remove = useAction(deleteCustomExercise)
+  const [moving, setMoving] = useState(false)
+  const move = useAction(async (to: ExerciseSummary) => {
+    const workouts = await db.workouts.where('exercise_ids').equals(exercise.id).count()
+    const what = workouts > 0 ? `your ${plural(workouts, 'workout')} and records` : 'it'
+    if (!window.confirm(`Move ${what} to “${to.name}”? “${exercise.name}” goes away.`)) return
+    setMoving(false)
+    // The same move as "Yes, use it" on the New in the library card.
+    await answerSuggestion({ custom_id: exercise.id, library_id: to.id }, true)
+    navigate(`/exercises/${to.id}`, { replace: true })
+  })
 
   if (editing) {
     return (
@@ -151,6 +168,9 @@ function CustomControls({ exercise }: { exercise: ExerciseSummary }) {
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" onClick={() => setEditing(true)}>
           Edit
+        </button>
+        <button type="button" className="btn" onClick={() => setMoving(true)}>
+          Move to a library exercise
         </button>
         {use === null && (
           <button
@@ -177,6 +197,15 @@ function CustomControls({ exercise }: { exercise: ExerciseSummary }) {
         </p>
       )}
       <ErrorMessage error={remove.error} prefix="Couldn't delete:" />
+      <ErrorMessage error={move.error} prefix="Couldn't move it:" />
+      {moving && (
+        <ExercisePicker
+          label="Move to a library exercise"
+          libraryOnly
+          onPick={(to) => void move.run(to).catch(() => {})}
+          onClose={() => setMoving(false)}
+        />
+      )}
     </div>
   )
 }

@@ -16,6 +16,7 @@ flowchart TB
     FED["free-exercise-db<br/>instructions, muscles"] --> BX
     MAP["scripts/exercise-map.json<br/>which is which"] --> BX
     EXTRA["scripts/exercise-extra.json<br/>148 undrawn exercises"] --> BX
+    OWN["scripts/exercise-own.json<br/>2 of our own, undrawn"] --> BX
     BX --> LIB["public/exercises/<br/>exercises.json + drawings"]
     SRC["frontend/src<br/>React app"] --> VITE["npm run build"]
     LIB --> VITE

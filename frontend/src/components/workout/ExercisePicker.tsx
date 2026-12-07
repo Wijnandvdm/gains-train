@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createCustomExercise } from '../../data/customExercises'
 import type { ExerciseSummary } from '../../data/types'
 import { useExerciseSearch } from '../../exercises'
@@ -11,13 +11,19 @@ import { Spinner } from '../Spinner'
 /**
  * Full-screen sheet to search for an exercise and add it to the workout. Not in the library?
  * The last row makes it as your own exercise, named as you searched, and adds it.
+ * With `libraryOnly` it lists only the library's exercises, without that row (to move one of
+ * your own exercises to a library one).
  */
 export function ExercisePicker({
   onPick,
   onClose,
+  label = 'Add exercise',
+  libraryOnly = false,
 }: {
   onPick: (exercise: ExerciseSummary) => void
   onClose: () => void
+  label?: string
+  libraryOnly?: boolean
 }) {
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
@@ -37,8 +43,13 @@ export function ExercisePicker({
   }, [onClose])
 
   const results = useExerciseSearch({ q: query || undefined })
-  const { visible: exercises, hasMore, showMore } = usePaged(results.data)
-  const create = query && (
+  // Memoised: usePaged starts over when it gets a new list.
+  const listed = useMemo(
+    () => (libraryOnly ? results.data?.filter((e) => !e.is_custom) : results.data),
+    [libraryOnly, results.data],
+  )
+  const { visible: exercises, hasMore, showMore } = usePaged(listed)
+  const create = query && !libraryOnly && (
     <button
       type="button"
       onClick={() => setCreating(query)}
@@ -52,7 +63,7 @@ export function ExercisePicker({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Add exercise"
+      aria-label={label}
       className="fixed inset-0 z-30 flex flex-col bg-neutral-50 dark:bg-neutral-950"
     >
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-3 overflow-hidden p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-0">

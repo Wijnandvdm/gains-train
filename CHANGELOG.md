@@ -14,6 +14,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   exercise; a switch in the sheet changes it to the day or to one set. The day's note shows
   under the workout's name, an exercise's note comes back on the card the next time you do it.
 - Edit on a past workout takes all three kinds of note too.
+- Two more exercises: Bayesian Curl (both arms) and Single-Arm Bayesian Curl.
+- Move one of your own exercises to a library exercise yourself: "Move to a library exercise"
+  on its page. Your workouts, records, routine and preferences move over.
 
 ### Changed
 
