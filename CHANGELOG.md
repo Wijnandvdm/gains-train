@@ -20,6 +20,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ### Changed
 
+- On the workout card, the 💬 and ⚙ sit under the set number, so a long exercise name
+  (Overhead Tricep Extension) fits in full.
 - The set list has one 💬 per exercise instead of one on every set, so the rows have room again.
   A set's note still shows under its row: tap it to change it.
 

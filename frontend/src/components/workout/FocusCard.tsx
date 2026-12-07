@@ -75,10 +75,10 @@ export function FocusCard({
       aria-label="Current set"
       className="card flex flex-col gap-4 border-train-500 p-4 shadow-sm"
     >
-      <header className="flex items-center gap-3">
+      <header className="flex items-start gap-3">
         <ExerciseThumb exercise={exercise} />
         <div className="min-w-0 flex-1">
-          <p className="line-clamp-2 text-lg leading-snug font-semibold">{exercise.name}</p>
+          <p className="line-clamp-3 text-lg leading-snug font-semibold">{exercise.name}</p>
           {best &&
             (best.workout_id ? (
               // Tap through to the workout it was, to fix it with Edit when it was a typo.
@@ -94,12 +94,41 @@ export function FocusCard({
               </p>
             ))}
         </div>
-        <NoteIconButton
-          label={`${exerciseNote || note ? 'Notes' : 'Add a note'} on ${exercise.name}`}
-          filled={!!(exerciseNote || note)}
-          onClick={() => setWriting(true)}
-          className="p-2"
-        />
+        {/* The set number, with the 💬 and ⚙ under it: the name gets the rest of the width. */}
+        <div className="flex shrink-0 flex-col items-center gap-1">
+          <div
+            aria-label={`Set ${next.setNumber} of ${next.plannedSets}`}
+            className="flex shrink-0 flex-col items-center rounded-xl bg-train-600 px-3 py-1 text-white"
+          >
+            <span aria-hidden="true" className="text-2xl leading-tight font-bold tabular-nums">
+              {next.setNumber}/{next.plannedSets}
+            </span>
+            <span
+              aria-hidden="true"
+              className="text-[10px] font-semibold tracking-widest uppercase"
+            >
+              Set
+            </span>
+          </div>
+          <div className="flex items-center">
+            <NoteIconButton
+              label={`${exerciseNote || note ? 'Notes' : 'Add a note'} on ${exercise.name}`}
+              filled={!!(exerciseNote || note)}
+              onClick={() => setWriting(true)}
+              className="px-1 py-1.5"
+            />
+            {setUp && !showSettings && (
+              <button
+                type="button"
+                aria-label="Show exercise preferences"
+                onClick={() => setShowSettings(true)}
+                className="shrink-0 rounded-lg px-1 py-1.5 text-lg leading-none text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+              >
+                ⚙
+              </button>
+            )}
+          </div>
+        </div>
         {writing && (
           <NoteSheet
             targets={[
@@ -120,28 +149,6 @@ export function FocusCard({
             onClose={() => setWriting(false)}
           />
         )}
-        {setUp && !showSettings && (
-          <button
-            type="button"
-            aria-label="Show exercise preferences"
-            onClick={() => setShowSettings(true)}
-            className="shrink-0 rounded-lg p-2 text-lg text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-          >
-            ⚙
-          </button>
-        )}
-        {/* Big enough to read at arm's length, mid-set. */}
-        <div
-          aria-label={`Set ${next.setNumber} of ${next.plannedSets}`}
-          className="flex shrink-0 flex-col items-center rounded-xl bg-train-600 px-3 py-1 text-white"
-        >
-          <span aria-hidden="true" className="text-2xl leading-tight font-bold tabular-nums">
-            {next.setNumber}/{next.plannedSets}
-          </span>
-          <span aria-hidden="true" className="text-[10px] font-semibold tracking-widest uppercase">
-            Set
-          </span>
-        </div>
       </header>
       {lastNotes.length > 0 && (
         <ul aria-label="Notes from last time" className="-mt-2 flex flex-col gap-0.5 text-sm">
