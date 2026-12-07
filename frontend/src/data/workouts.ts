@@ -67,6 +67,7 @@ export async function exerciseSessions(
         workout_id: w.id,
         performed_on: w.performed_on,
         sets: we.sets.filter((s) => isPerformed({ ...s, is_warmup: false }, w)),
+        notes: we.notes,
       })
       if (sessions.length === limit) return sessions
     }
@@ -243,10 +244,17 @@ export async function deleteSet(workoutId: string, setId: string): Promise<void>
  * the sets as they should be, in order. Every set kept counts as done: one that was never
  * ticked off gets the workout's end time.
  */
-export async function editSets(workoutId: string, sets: Map<string, WorkoutSet[]>): Promise<void> {
+export async function editSets(
+  workoutId: string,
+  sets: Map<string, WorkoutSet[]>,
+  /** The notes as they should be: on the day, and per exercise (by its id in the workout). */
+  notes?: { day: string | null; exercises: Map<string, string | null> },
+): Promise<void> {
   await modify(workoutId, (w) => {
     const done = w.ended_at ?? new Date().toISOString()
+    if (notes) w.notes = notes.day
     for (const we of w.exercises) {
+      if (notes?.exercises.has(we.id)) we.notes = notes.exercises.get(we.id) ?? null
       const edited = sets.get(we.id)
       if (!edited) continue
       we.sets = edited.map((s, i) => ({
@@ -256,6 +264,18 @@ export async function editSets(workoutId: string, sets: Map<string, WorkoutSet[]
         completed_at: s.completed_at ?? done,
       }))
     }
+  })
+}
+
+/** The note on one exercise of a workout (null: none). */
+export async function setExerciseNote(
+  workoutId: string,
+  workoutExerciseId: string,
+  note: string | null,
+): Promise<void> {
+  await modify(workoutId, (w) => {
+    const we = w.exercises.find((e) => e.id === workoutExerciseId)
+    if (we) we.notes = note
   })
 }
 

@@ -121,6 +121,21 @@ function FinishedBanner({ workoutId, day }: { workoutId: string; day: string }) 
 }
 
 /** A stable key per set: remounting the focus card resets its prefilled numbers. */
+/** The note on the whole day, under the workout's name. */
+function DayNote({ note }: { note: string | null }) {
+  if (!note) return null
+  return (
+    <p className="text-sm">
+      <span className="text-neutral-500">Note on the day: </span>
+      <span className="italic">{note}</span>
+    </p>
+  )
+}
+
+/** A note written before the workout started counts for the exercise it was written on. */
+const exerciseNoteNow = (written: { id: string; note: string } | null, exerciseId: string) =>
+  written?.id === exerciseId ? written.note : null
+
 const focusKey = (next: NextSet) =>
   `${next.item.key}-${next.setNumber}-${next.prefill.weight}-${next.prefill.reps}`
 
@@ -141,6 +156,11 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
   )
   const [asked, setAsked] = useState<Suggestion | null>(null)
   const [picking, setPicking] = useState(false)
+  // Notes written before the first set: kept here, and saved when the workout starts.
+  const [notes, setNotes] = useState<{
+    day: string | null
+    exercise: { id: string; note: string } | null
+  }>({ day: null, exercise: null })
   const seen = new Map<string, number>()
   const keyed = [
     ...routineDay.exercises,
@@ -208,7 +228,8 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
     workoutExerciseId: null,
     routineSets: re.sets,
     sets: [],
-    lastTime: lastTimes.get(re.exercise.id) ?? [],
+    lastTime: lastTimes.get(re.exercise.id)?.sets ?? [],
+    lastNote: lastTimes.get(re.exercise.id)?.notes,
   }))
   const next = nextSet(plan, new Set())
 
@@ -219,6 +240,7 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
           {dayId === routine.next_day_id ? WORKOUT.nextDay : WORKOUT.otherDay}
         </p>
         <h1 className="text-2xl font-bold">{day.name}</h1>
+        <DayNote note={notes.day} />
         {routine.days.length > 1 && (
           <div role="group" aria-label="Routine day" className="chip-row">
             {routine.days.map((d) => (
@@ -230,6 +252,7 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
                   setDayId(d.id)
                   setAsked(null)
                   setExtra(null)
+                  setNotes({ day: null, exercise: null })
                 }}
                 className={`chip normal-case ${d.id === day.id ? 'chip-active' : ''}`}
               >
@@ -248,10 +271,19 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
             if (changedWeight(next, values.weight_kg)) {
               handOverChange(next.item.exercise.id, values.weight_kg)
             }
-            actions.startDay(day, values)
+            actions.startDay(day, values, {
+              day: notes.day,
+              exercise: exerciseNoteNow(notes.exercise, next.item.exercise.id),
+            })
             // Picked up by the workout screen that replaces this one.
             restTimer.startFor(day.exercises[0]!.exercise)
           }}
+          dayNote={notes.day}
+          exerciseNote={exerciseNoteNow(notes.exercise, next.item.exercise.id)}
+          onDayNote={(note) => setNotes({ ...notes, day: note })}
+          onExerciseNote={(note) =>
+            setNotes({ ...notes, exercise: note ? { id: next.item.exercise.id, note } : null })
+          }
         />
       ) : (
         <p className="text-neutral-500">
@@ -426,7 +458,8 @@ function ActiveWorkout({
     workoutExerciseId: we.id,
     routineSets: routineDay?.exercises.find((re) => re.exercise.id === we.exercise.id)?.sets,
     sets: we.sets,
-    lastTime: lastTimes.get(we.exercise.id) ?? [],
+    lastTime: lastTimes.get(we.exercise.id)?.sets ?? [],
+    lastNote: lastTimes.get(we.exercise.id)?.notes,
   }))
   const next = nextSet(plan, skipped, kept)
 
@@ -553,6 +586,7 @@ function ActiveWorkout({
         <h1 className="text-2xl leading-tight font-bold text-balance break-words">
           {workout.name ?? 'Workout'}
         </h1>
+        <DayNote note={workout.notes} />
         <div className="flex items-center justify-between gap-3">
           <p className="flex flex-wrap items-center gap-x-3 text-sm text-neutral-500">
             {minutes !== null && <span>{minutes} min</span>}
@@ -588,6 +622,14 @@ function ActiveWorkout({
           next={next}
           onConfirm={(values) => confirm(next, values)}
           onSkipExercise={() => skip(next.item.key)}
+          dayNote={workout.notes}
+          exerciseNote={
+            workout.exercises.find((we) => we.id === next.item.workoutExerciseId)?.notes ?? null
+          }
+          onDayNote={(note) => void actions.setDayNote(workout.id, note)}
+          onExerciseNote={(note) =>
+            void actions.setExerciseNote(workout.id, next.item.workoutExerciseId!, note)
+          }
           askKeep={
             askKeep && {
               weight: askKeep.weight,
@@ -628,6 +670,7 @@ function ActiveWorkout({
         {({ we }, dragHandle) => (
           <ExerciseBlock
             workoutId={workout.id}
+            dayNote={workout.notes}
             workoutExercise={we}
             onSetCompleted={restTimer.startFor}
             onRemoved={() => removed(we.exercise)}

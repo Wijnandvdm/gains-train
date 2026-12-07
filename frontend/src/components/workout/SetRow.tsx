@@ -3,7 +3,6 @@ import type { WorkoutSet } from '../../data/types'
 import { formatSet, parseReps, parseWeight, weightInputText } from '../../lib/format'
 import type { PrKind } from '../../workout/prs'
 import { PrBadge } from './PrBadge'
-import { NoteButton } from './SetNote'
 
 type Props = {
   set: WorkoutSet
@@ -13,8 +12,8 @@ type Props = {
   previous: WorkoutSet | undefined
   /** Records this set beat (empty if none). */
   prs: PrKind[]
-  /** For the note dialog's title. */
-  exerciseName: string
+  /** Opens this set's note, to change it. */
+  onNote: () => void
   onSave: (set: WorkoutSet) => void
   onDelete: () => void
   onCompleted: () => void
@@ -27,7 +26,7 @@ export function SetRow({
   label,
   previous,
   prs,
-  exerciseName,
+  onNote,
   onSave,
   onDelete,
   onCompleted,
@@ -78,7 +77,7 @@ export function SetRow({
 
   return (
     <li
-      className={`grid grid-cols-[1.75rem_1fr_4rem_3rem_2.25rem_1.5rem_1.25rem] items-center gap-1 rounded-lg px-1 py-1 ${
+      className={`grid grid-cols-[2.25rem_1fr_4.5rem_3.5rem_2.5rem_1.75rem] items-center gap-1.5 rounded-lg px-1 py-1 ${
         done ? 'bg-done-50 dark:bg-done-900/40' : ''
       }`}
     >
@@ -137,13 +136,6 @@ export function SetRow({
       >
         ✓
       </button>
-      <NoteButton
-        note={set.notes}
-        what={`set ${label}`}
-        exercise={exerciseName}
-        onChange={(notes) => onSave({ ...set, notes })}
-        className="h-9"
-      />
       <button
         type="button"
         onClick={onDelete}
@@ -153,9 +145,15 @@ export function SetRow({
         ×
       </button>
       {set.notes && (
-        <p className="col-span-full -mt-0.5 truncate pl-8 text-sm text-neutral-500 italic">
+        // The set's note: tap it to change it (new ones come from the exercise's 💬).
+        <button
+          type="button"
+          aria-label={`Note on set ${label}: ${set.notes}`}
+          onClick={onNote}
+          className="col-span-full -mt-0.5 truncate pl-10 text-left text-sm text-neutral-500 italic"
+        >
           {set.notes}
-        </p>
+        </button>
       )}
     </li>
   )

@@ -86,6 +86,8 @@ export type ExerciseSession = {
   workout_id: string
   performed_on: string
   sets: WorkoutSet[]
+  /** The note on the whole exercise that time. */
+  notes: string | null
 }
 
 // --- Routine ------------------------------------------------------------------------------

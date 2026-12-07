@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Notes on the whole day and on a whole exercise, besides the ones on a set. The 💬 opens on the
+  exercise; a switch in the sheet changes it to the day or to one set. The day's note shows
+  under the workout's name, an exercise's note comes back on the card the next time you do it.
+- Edit on a past workout takes all three kinds of note too.
+
+### Changed
+
+- The set list has one 💬 per exercise instead of one on every set, so the rows have room again.
+  A set's note still shows under its row: tap it to change it.
+
 ## [1.6.0] - 2026-12-02
 
 ### Added

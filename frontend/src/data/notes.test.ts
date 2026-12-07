@@ -27,6 +27,13 @@ describe('earlier notes', () => {
     expect(notes).toEqual(['Left Shoulder Twinge', 'Felt strong', 'Knee sore'])
   })
 
+  it('also counts the notes on a day and on an exercise', () => {
+    const w = noted('a', '2026-09-01', ['Felt strong'])
+    w.notes = 'Slept badly'
+    w.exercises[0]!.notes = 'felt strong'
+    expect(earlierNotes([w])).toEqual(['Felt strong', 'Slept badly'])
+  })
+
   it('suggests the ones containing what you typed, not the exact note itself', () => {
     const earlier = ['Left shoulder twinge', 'Left knee sore', 'Felt strong']
     expect(suggestNotes(earlier, '')).toEqual(earlier)

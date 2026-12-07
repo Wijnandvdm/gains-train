@@ -21,6 +21,8 @@ export type PlannedExercise = {
   sets: WorkoutSet[]
   /** The previous session's sets for the exercise. */
   lastTime: WorkoutSet[]
+  /** The note on the whole exercise in that session. */
+  lastNote?: string | null
 }
 
 export type NextSet = {

@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { WorkoutDetail, WorkoutSet } from '../data/types'
 import { newSet } from '../data/workouts'
-import { NoteButton } from '../components/workout/SetNote'
+import { NoteIconButton, NoteSheet } from '../components/workout/SetNote'
+import { DAY, dayAndExercise, EXERCISE, type NoteTarget } from '../workout/noteTargets'
 import { ExerciseThumb } from '../components/ExerciseImage'
 import { PrBadge } from '../components/workout/PrBadge'
 import { BackIcon } from '../components/icons'
@@ -94,7 +95,7 @@ function Workout({ workout }: { workout: WorkoutDetail }) {
             {formatDuration(Date.parse(workout.ended_at) - Date.parse(workout.started_at))}
           </p>
         )}
-        {workout.notes && (
+        {workout.notes && !editing && (
           <p className="mt-2 whitespace-pre-line text-neutral-700 dark:text-neutral-300">
             {workout.notes}
           </p>
@@ -117,6 +118,7 @@ function Workout({ workout }: { workout: WorkoutDetail }) {
                   <ExerciseThumb exercise={we.exercise} />
                   <span className="font-semibold">{we.exercise.name}</span>
                 </Link>
+                {we.notes && <p className="text-sm text-neutral-500 italic">{we.notes}</p>}
                 <ol className="flex flex-col gap-1">
                   {we.sets.map((set, i) => (
                     <li key={set.id} className="flex items-baseline gap-3 text-sm">
@@ -176,10 +178,45 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
         ]),
       ),
   )
+  // The notes on the day and on each exercise, as they'll be saved (a set's note is in its draft).
+  const [dayNote, setDayNote] = useState(workout.notes)
+  const [exerciseNotes, setExerciseNotes] = useState(
+    () => new Map(workout.exercises.map((we) => [we.id, we.notes])),
+  )
+  // The note sheet: for which exercise (null: just the day), and what it opens on.
+  const [writing, setWriting] = useState<{ exerciseId: string | null; at: string } | null>(null)
   const save = useAction(editSets)
   const rows = (id: string) => drafts.get(id) ?? []
   const change = (id: string, next: Draft[]) => setDrafts((prev) => new Map(prev).set(id, next))
   const valid = [...drafts.values()].flat().every(isValid)
+
+  /** What the sheet can write a note on: the day, and (for an exercise) it and its sets. */
+  function noteTargets(exerciseId: string | null): NoteTarget[] {
+    const day = { note: dayNote, onChange: setDayNote }
+    const we = workout.exercises.find((e) => e.id === exerciseId)
+    if (!we) return [{ id: DAY, label: 'Whole day', what: 'the day', ...day }]
+    const sets = rows(we.id)
+    const labels = setLabels(sets.map((d) => d.set))
+    return [
+      ...dayAndExercise(we.exercise.name, day, {
+        note: exerciseNotes.get(we.id) ?? null,
+        onChange: (note) => setExerciseNotes((prev) => new Map(prev).set(we.id, note)),
+      }),
+      ...sets.map((d, i) => ({
+        id: d.set.id,
+        label: `Set ${labels[i]}`,
+        what: `set ${labels[i]} · ${we.exercise.name}`,
+        note: d.set.notes,
+        onChange: (notes: string | null) =>
+          change(
+            we.id,
+            sets.map((other) =>
+              other.set.id === d.set.id ? { ...other, set: { ...other.set, notes } } : other,
+            ),
+          ),
+      })),
+    ]
+  }
 
   function onSave() {
     const sets = new Map(
@@ -188,7 +225,7 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
         ds.map((d) => ({ ...d.set, weight_kg: parseWeight(d.weight), reps: parseReps(d.reps) })),
       ]),
     )
-    save.run(workout.id, sets).then(onDone, () => {})
+    save.run(workout.id, sets, { day: dayNote, exercises: exerciseNotes }).then(onDone, () => {})
   }
 
   return (
@@ -196,16 +233,59 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
       <p className="text-sm text-neutral-500">
         Change what you did. Every set you keep counts as done; remove the ones you didn’t do.
       </p>
+      <button
+        type="button"
+        className="flex items-center gap-2 text-left text-sm"
+        onClick={() => setWriting({ exerciseId: null, at: DAY })}
+      >
+        {dayNote ? (
+          <span>
+            <span className="text-neutral-500">Note on the day: </span>
+            <span className="italic">{dayNote}</span>
+          </span>
+        ) : (
+          <span className="font-medium text-train-700 dark:text-train-500">
+            + Add a note on the day
+          </span>
+        )}
+      </button>
+      {writing && (
+        <NoteSheet
+          targets={noteTargets(writing.exerciseId)}
+          initial={writing.at}
+          onClose={() => setWriting(null)}
+        />
+      )}
       {workout.exercises.map((we) => {
         const sets = rows(we.id)
         const labels = setLabels(sets.map((d) => d.set))
+        const note = exerciseNotes.get(we.id) ?? null
+        const hasNotes = !!note || sets.some((d) => d.set.notes)
         return (
           <section
             key={we.id}
             className="card flex flex-col gap-2 p-3"
             aria-label={we.exercise.name}
           >
-            <span className="font-semibold">{we.exercise.name}</span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold">{we.exercise.name}</span>
+              <NoteIconButton
+                label={`${hasNotes ? 'Notes' : 'Add a note'} on ${we.exercise.name}`}
+                filled={hasNotes}
+                onClick={() => setWriting({ exerciseId: we.id, at: EXERCISE })}
+                className="p-1"
+              />
+            </div>
+            {note && (
+              <button
+                type="button"
+                aria-label={`Note on ${we.exercise.name}: ${note}`}
+                onClick={() => setWriting({ exerciseId: we.id, at: EXERCISE })}
+                className="-mt-1 text-left text-sm text-neutral-500 italic"
+              >
+                {note}
+              </button>
+            )}
             <ol className="flex flex-col gap-1.5">
               {sets.map((d, i) => {
                 const update = (patch: Partial<Draft>) =>
@@ -216,7 +296,7 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
                 return (
                   <li
                     key={d.set.id}
-                    className="grid grid-cols-[1.5rem_1fr_auto_1fr_auto_1.75rem_2rem] items-center gap-1.5 text-sm"
+                    className="grid grid-cols-[1.5rem_1fr_auto_1fr_auto_2rem] items-center gap-1.5 text-sm"
                   >
                     <span
                       className={`text-center font-semibold ${d.set.is_warmup ? 'text-ticket-900 dark:text-ticket-400' : 'text-neutral-500'}`}
@@ -243,13 +323,6 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
                       className={`${input} ${(parseReps(d.reps) ?? 0) < 1 ? 'border-error-500!' : ''}`}
                     />
                     <span className="text-neutral-500">reps</span>
-                    <NoteButton
-                      note={d.set.notes}
-                      what={`set ${labels[i]}`}
-                      exercise={we.exercise.name}
-                      onChange={(notes) => update({ set: { ...d.set, notes } })}
-                      className="h-8"
-                    />
                     <button
                       type="button"
                       aria-label={`Remove set ${labels[i]}`}
@@ -264,9 +337,14 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
                       ✕
                     </button>
                     {d.set.notes && (
-                      <p className="col-span-full truncate pl-8 text-neutral-500 italic">
+                      <button
+                        type="button"
+                        aria-label={`Note on set ${labels[i]}: ${d.set.notes}`}
+                        onClick={() => setWriting({ exerciseId: we.id, at: d.set.id })}
+                        className="col-span-full truncate pl-8 text-left text-neutral-500 italic"
+                      >
                         {d.set.notes}
-                      </p>
+                      </button>
                     )}
                   </li>
                 )

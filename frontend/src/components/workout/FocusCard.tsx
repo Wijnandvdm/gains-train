@@ -8,7 +8,8 @@ import { useDumbbellMode, weightUnit } from '../../data/dumbbells'
 import { ExerciseThumb } from '../ExerciseImage'
 import { MachineSettings } from '../MachineSettings'
 import { useExerciseStats } from '../../stats'
-import { NoteButton } from './SetNote'
+import { NoteIconButton, NoteSheet } from './SetNote'
+import { dayAndExercise, EXERCISE } from '../../workout/noteTargets'
 
 type KeepAnswer = 'yes' | 'no' | 'always' | 'never'
 
@@ -16,6 +17,11 @@ type Props = {
   next: NextSet
   onConfirm: (values: { weight_kg: number; reps: number; notes: string | null }) => void
   onSkipExercise?: () => void
+  /** The notes on the whole day and on this exercise, and where their changes go. */
+  dayNote: string | null
+  exerciseNote: string | null
+  onDayNote: (note: string | null) => void
+  onExerciseNote: (note: string | null) => void
   /** You changed the weight on the set before: keep it for the rest of the sets? */
   askKeep?: { weight: number; onAnswer: (answer: KeepAnswer) => void } | null
 }
@@ -26,7 +32,16 @@ const toText = weightInputText
  * The set to do now, prefilled from last time: one tap on ✓ logs it. Mount it with a
  * key per set (see WorkoutPage) so the prefill resets when the next set comes up.
  */
-export function FocusCard({ next, onConfirm, onSkipExercise, askKeep }: Props) {
+export function FocusCard({
+  next,
+  onConfirm,
+  onSkipExercise,
+  askKeep,
+  dayNote,
+  exerciseNote,
+  onDayNote,
+  onExerciseNote,
+}: Props) {
   const { exercise } = next.item
   const [weight, setWeight] = useState(toText(next.prefill.weight))
   const [reps, setReps] = useState(toText(next.prefill.reps))
@@ -37,10 +52,12 @@ export function FocusCard({ next, onConfirm, onSkipExercise, askKeep }: Props) {
   // done; after that the ⚙ shows them again.
   const setUp = next.item.sets.some((s) => s.completed_at)
   const [showSettings, setShowSettings] = useState(false)
-  // A note on this set (a twinge, stopped early): any time, saved with the set on Done.
+  // A note on this set (a twinge, stopped early): any time, saved with the set on Done. The
+  // 💬 also takes a note on the whole exercise (where it opens) or on the whole day.
   const [note, setNote] = useState(next.openSet?.notes ?? null)
+  const [writing, setWriting] = useState(false)
   // Last time's notes on this exercise, so you remember before you lift.
-  const lastNotes = lastTimeNotes(next.item.lastTime)
+  const lastNotes = lastTimeNotes(next.item.lastTime, next.item.lastNote)
   // Your heaviest set ever, to beat (the numbers to do are prefilled from last time already).
   const best = heaviest(useExerciseStats(exercise.id).data?.records?.heaviest, next.item.sets)
 
@@ -77,13 +94,32 @@ export function FocusCard({ next, onConfirm, onSkipExercise, askKeep }: Props) {
               </p>
             ))}
         </div>
-        <NoteButton
-          note={note}
-          what={`set ${next.setNumber}`}
-          exercise={exercise.name}
-          onChange={setNote}
+        <NoteIconButton
+          label={`${exerciseNote || note ? 'Notes' : 'Add a note'} on ${exercise.name}`}
+          filled={!!(exerciseNote || note)}
+          onClick={() => setWriting(true)}
           className="p-2"
         />
+        {writing && (
+          <NoteSheet
+            targets={[
+              ...dayAndExercise(
+                exercise.name,
+                { note: dayNote, onChange: onDayNote },
+                { note: exerciseNote, onChange: onExerciseNote },
+              ),
+              {
+                id: 'set',
+                label: `Only set ${next.setNumber}`,
+                what: `set ${next.setNumber} · ${exercise.name}`,
+                note,
+                onChange: setNote,
+              },
+            ]}
+            initial={EXERCISE}
+            onClose={() => setWriting(false)}
+          />
+        )}
         {setUp && !showSettings && (
           <button
             type="button"
@@ -111,16 +147,26 @@ export function FocusCard({ next, onConfirm, onSkipExercise, askKeep }: Props) {
         <ul aria-label="Notes from last time" className="-mt-2 flex flex-col gap-0.5 text-sm">
           {lastNotes.map((n) => (
             <li key={n.label} className="text-neutral-500">
-              Last time, set {n.label}: <span className="italic">{n.text}</span>
+              Last time{n.label && `, set ${n.label}`}: <span className="italic">{n.text}</span>
             </li>
           ))}
         </ul>
       )}
-      {note && (
-        <p className="-mt-2 text-sm">
-          <span className="text-neutral-500">Note on this set: </span>
-          <span className="italic">{note}</span>
-        </p>
+      {(exerciseNote || note) && (
+        <div className="-mt-2 flex flex-col gap-0.5 text-sm">
+          {exerciseNote && (
+            <p>
+              <span className="text-neutral-500">Note: </span>
+              <span className="italic">{exerciseNote}</span>
+            </p>
+          )}
+          {note && (
+            <p>
+              <span className="text-neutral-500">Note on this set: </span>
+              <span className="italic">{note}</span>
+            </p>
+          )}
+        </div>
       )}
       {(!setUp || showSettings) && <MachineSettings exerciseId={exercise.id} />}
       {askKeep && <KeepWeight {...askKeep} unit={unit} />}
@@ -281,11 +327,20 @@ function heaviest(record: SetRecord | undefined, today: WorkoutSet[]): Best | un
   return best
 }
 
-/** The notes on last time's sets of the exercise, with the set's label ("3", or "W"). */
-function lastTimeNotes(sets: WorkoutSet[]): { label: string; text: string }[] {
+/**
+ * Last time's notes on the exercise: the one on the whole exercise (no label), then the ones on
+ * its sets, with the set's label ("3", or "W").
+ */
+function lastTimeNotes(
+  sets: WorkoutSet[],
+  onExercise: string | null | undefined,
+): { label: string; text: string }[] {
   let work = 0
-  return sets.flatMap((s) => {
-    const label = s.is_warmup ? 'W' : String(++work)
-    return s.notes?.trim() ? [{ label, text: s.notes.trim() }] : []
-  })
+  return [
+    ...(onExercise?.trim() ? [{ label: '', text: onExercise.trim() }] : []),
+    ...sets.flatMap((s) => {
+      const label = s.is_warmup ? 'W' : String(++work)
+      return s.notes?.trim() ? [{ label, text: s.notes.trim() }] : []
+    }),
+  ]
 }

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { ExerciseSummary, WorkoutExercise } from '../../data/types'
 import { formatDay } from '../../lib/format'
@@ -11,10 +11,14 @@ import { useDumbbellMode, weightUnit } from '../../data/dumbbells'
 import { ExerciseThumb } from '../ExerciseImage'
 import { RestPicker } from './RestPicker'
 import { SetRow } from './SetRow'
+import { NoteIconButton, NoteSheet } from './SetNote'
+import { dayAndExercise, EXERCISE } from '../../workout/noteTargets'
 
 type Props = {
   workoutId: string
   workoutExercise: WorkoutExercise
+  /** The note on the whole day: the 💬 can write that one too. */
+  dayNote: string | null
   /** Starts the rest timer for this exercise. */
   onSetCompleted: (exercise: ExerciseSummary) => void
   /** After the exercise was removed from the workout. */
@@ -26,6 +30,7 @@ type Props = {
 export function ExerciseBlock({
   workoutId,
   workoutExercise,
+  dayNote,
   onSetCompleted,
   onRemoved,
   dragHandle,
@@ -36,6 +41,9 @@ export function ExerciseBlock({
   const labels = setLabels(sets)
   const unit = weightUnit(useDumbbellMode(exercise) ?? null)
   const previous = matchPrevious(sets, lastTime?.sets ?? [])
+  // The note sheet, and what it opens on (the exercise, or a set whose note was tapped).
+  const [writing, setWriting] = useState<string | null>(null)
+  const hasNotes = !!workoutExercise.notes || sets.some((s) => s.notes)
   const prs = prsForSets(sets, useExerciseStats(exercise.id).data?.records ?? null)
 
   function addSet() {
@@ -70,6 +78,12 @@ export function ExerciseBlock({
           </p>
           <RestPicker exercise={exercise} />
         </div>
+        <NoteIconButton
+          label={`${hasNotes ? 'Notes' : 'Add a note'} on ${exercise.name}`}
+          filled={hasNotes}
+          onClick={() => setWriting(EXERCISE)}
+          className="p-1.5"
+        />
         <button
           type="button"
           onClick={remove}
@@ -78,15 +92,49 @@ export function ExerciseBlock({
           Remove
         </button>
       </header>
+      {workoutExercise.notes && (
+        <button
+          type="button"
+          aria-label={`Note on ${exercise.name}: ${workoutExercise.notes}`}
+          onClick={() => setWriting(EXERCISE)}
+          className="-mt-1 text-left text-sm text-neutral-500 italic"
+        >
+          {workoutExercise.notes}
+        </button>
+      )}
+      {writing && (
+        <NoteSheet
+          targets={[
+            ...dayAndExercise(
+              exercise.name,
+              { note: dayNote, onChange: (note) => void actions.setDayNote(workoutId, note) },
+              {
+                note: workoutExercise.notes,
+                onChange: (note) =>
+                  void actions.setExerciseNote(workoutId, workoutExercise.id, note),
+              },
+            ),
+            ...sets.map((set, i) => ({
+              id: set.id,
+              label: `Set ${labels[i]}`,
+              what: `set ${labels[i]} · ${exercise.name}`,
+              note: set.notes,
+              onChange: (notes: string | null) =>
+                void actions.saveSet(workoutId, { ...set, notes }),
+            })),
+          ]}
+          initial={writing}
+          onClose={() => setWriting(null)}
+        />
+      )}
 
       {sets.length > 0 && (
         <div>
-          <div className="grid grid-cols-[1.75rem_1fr_4rem_3rem_2.25rem_1.5rem_1.25rem] gap-1 px-1 text-xs font-medium text-neutral-500 uppercase">
+          <div className="grid grid-cols-[2.25rem_1fr_4.5rem_3.5rem_2.5rem_1.75rem] gap-1.5 px-1 text-xs font-medium text-neutral-500 uppercase">
             <span className="text-center">Set</span>
             <span>Previous</span>
             <span className="text-center">{unit}</span>
             <span className="text-center">Reps</span>
-            <span />
             <span />
             <span />
           </div>
@@ -98,7 +146,7 @@ export function ExerciseBlock({
                 label={labels[i]!}
                 previous={previous[i]}
                 prs={prs[i]!}
-                exerciseName={exercise.name}
+                onNote={() => setWriting(set.id)}
                 onSave={(next) => actions.saveSet(workoutId, next)}
                 onDelete={() => actions.deleteSet(workoutId, set)}
                 onCompleted={() => onSetCompleted(exercise)}
