@@ -15,8 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   under the workout's name, an exercise's note comes back on the card the next time you do it.
 - Edit on a past workout takes all three kinds of note too.
 - Two more exercises: Bayesian Curl (both arms) and Single-Arm Bayesian Curl.
-- Move one of your own exercises to a library exercise yourself: "Move to a library exercise"
-  on its page. Your workouts, records, routine and preferences move over.
+- Move an exercise's history to another exercise yourself, e.g. when you logged Wide-Grip Lat
+  Pulldown but it was Lat Pulldown, or made your own and the library has it: "Move to another
+  exercise" on its page. Your workouts, records, routine and preferences move over.
 - Searching exercises (the Exercises tab and when adding one to a workout or routine) lists the
   ones you've done before first, under "Done before", then the others.
 - Progress chart: tap a point for its numbers under the chart, with "Open workout" to go to

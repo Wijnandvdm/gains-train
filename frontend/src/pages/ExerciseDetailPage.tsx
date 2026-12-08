@@ -7,7 +7,7 @@ import {
   updateCustomExercise,
 } from '../data/customExercises'
 import { db } from '../data/db'
-import { answerSuggestion } from '../data/migrate'
+import { moveExercise } from '../data/migrate'
 import type { ExerciseSummary } from '../data/types'
 import { plural } from '../lib/format'
 import { ExercisePicker } from '../components/workout/ExercisePicker'
@@ -108,6 +108,7 @@ function Exercise({ exercise }: { exercise: ExerciseSummary }) {
       </header>
 
       {exercise.is_custom && <CustomControls exercise={exercise} />}
+      <MoveToAnother exercise={exercise} />
 
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">Exercise preferences</h2>
@@ -128,25 +129,12 @@ function Exercise({ exercise }: { exercise: ExerciseSummary }) {
   )
 }
 
-/**
- * Your own exercise: change it (name, muscle), move everything of yours to a library exercise
- * it turns out to be, or delete it while unused.
- */
+/** Your own exercise: change it (name, muscle), or delete it while unused. */
 function CustomControls({ exercise }: { exercise: ExerciseSummary }) {
   const navigate = useNavigate()
   const [editing, setEditing] = useState(false)
   const use = useLiveQuery(() => customExerciseUse(exercise.id), [exercise.id])
   const remove = useAction(deleteCustomExercise)
-  const [moving, setMoving] = useState(false)
-  const move = useAction(async (to: ExerciseSummary) => {
-    const workouts = await db.workouts.where('exercise_ids').equals(exercise.id).count()
-    const what = workouts > 0 ? `your ${plural(workouts, 'workout')} and records` : 'it'
-    if (!window.confirm(`Move ${what} to “${to.name}”? “${exercise.name}” goes away.`)) return
-    setMoving(false)
-    // The same move as "Yes, use it" on the New in the library card.
-    await answerSuggestion({ custom_id: exercise.id, library_id: to.id }, true)
-    navigate(`/exercises/${to.id}`, { replace: true })
-  })
 
   if (editing) {
     return (
@@ -168,9 +156,6 @@ function CustomControls({ exercise }: { exercise: ExerciseSummary }) {
       <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" onClick={() => setEditing(true)}>
           Edit
-        </button>
-        <button type="button" className="btn" onClick={() => setMoving(true)}>
-          Move to a library exercise
         </button>
         {use === null && (
           <button
@@ -197,13 +182,43 @@ function CustomControls({ exercise }: { exercise: ExerciseSummary }) {
         </p>
       )}
       <ErrorMessage error={remove.error} prefix="Couldn't delete:" />
+    </div>
+  )
+}
+
+/**
+ * Logged it as the wrong exercise (Wide-Grip Lat Pulldown, but it was Lat Pulldown), or made
+ * your own and the library has it? Move everything of yours (workouts, records, routine,
+ * preferences) to another exercise. Only shows when there is something to move.
+ */
+function MoveToAnother({ exercise }: { exercise: ExerciseSummary }) {
+  const navigate = useNavigate()
+  const use = useLiveQuery(() => customExerciseUse(exercise.id), [exercise.id])
+  const [picking, setPicking] = useState(false)
+  const move = useAction(async (to: ExerciseSummary) => {
+    const workouts = await db.workouts.where('exercise_ids').equals(exercise.id).count()
+    const what = workouts > 0 ? `your ${plural(workouts, 'workout')} and records` : 'your routine'
+    // Your own exercise has nothing left after the move, so it goes; a library one stays.
+    const after = exercise.is_custom ? ` “${exercise.name}” goes away.` : ''
+    if (!window.confirm(`Move ${what} from “${exercise.name}” to “${to.name}”?${after}`)) return
+    setPicking(false)
+    await moveExercise(exercise.id, to.id)
+    navigate(`/exercises/${to.id}`, { replace: true })
+  })
+  if (!use) return null
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button type="button" className="btn self-start" onClick={() => setPicking(true)}>
+        Move to another exercise
+      </button>
       <ErrorMessage error={move.error} prefix="Couldn't move it:" />
-      {moving && (
+      {picking && (
         <ExercisePicker
-          label="Move to a library exercise"
-          libraryOnly
+          label="Move to another exercise"
+          moveFrom={exercise.id}
           onPick={(to) => void move.run(to).catch(() => {})}
-          onClose={() => setMoving(false)}
+          onClose={() => setPicking(false)}
         />
       )}
     </div>

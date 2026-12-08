@@ -98,6 +98,14 @@ export async function answerSuggestion(suggestion: MatchSuggestion, useIt: boole
   await db.kv.put({ key: 'librarySuggestions', value: rest })
 }
 
+/**
+ * Moves everything of yours (workouts, routine, preferences) from one exercise to another. One
+ * of your own exercises goes away after it; a library exercise stays, without your history.
+ */
+export async function moveExercise(fromId: string, toId: string): Promise<void> {
+  await answerSuggestion({ custom_id: fromId, library_id: toId }, true)
+}
+
 async function usedExerciseIds(): Promise<Set<string>> {
   const ids = new Set<string>()
   for (const w of await db.workouts.toArray()) w.exercise_ids.forEach((id) => ids.add(id))

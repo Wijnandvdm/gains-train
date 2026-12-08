@@ -11,19 +11,19 @@ import { Spinner } from '../Spinner'
 /**
  * Full-screen sheet to search for an exercise and add it to the workout. Not in the library?
  * The last row makes it as your own exercise, named as you searched, and adds it.
- * With `libraryOnly` it lists only the library's exercises, without that row (to move one of
- * your own exercises to a library one).
+ * With `moveFrom` (an exercise's id) it's for moving that exercise's history to another one: the
+ * list leaves that exercise out, and there's no row to make a new one.
  */
 export function ExercisePicker({
   onPick,
   onClose,
   label = 'Add exercise',
-  libraryOnly = false,
+  moveFrom,
 }: {
   onPick: (exercise: ExerciseSummary) => void
   onClose: () => void
   label?: string
-  libraryOnly?: boolean
+  moveFrom?: string
 }) {
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
@@ -45,11 +45,11 @@ export function ExercisePicker({
   const results = useExerciseSearch({ q: query || undefined })
   // Memoised: usePaged starts over when it gets a new list.
   const listed = useMemo(
-    () => (libraryOnly ? results.data?.filter((e) => !e.is_custom) : results.data),
-    [libraryOnly, results.data],
+    () => (moveFrom ? results.data?.filter((e) => e.id !== moveFrom) : results.data),
+    [moveFrom, results.data],
   )
   const { visible: exercises, hasMore, showMore } = usePaged(listed)
-  const create = query && !libraryOnly && (
+  const create = query && !moveFrom && (
     <button
       type="button"
       onClick={() => setCreating(query)}

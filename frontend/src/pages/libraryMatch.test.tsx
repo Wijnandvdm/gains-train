@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
-import { PULLDOWN, ROW, seedDevice, set, workout } from '../test/device'
+import { LAST_DAY2, PULLDOWN, ROW, seedDevice, set, workout } from '../test/device'
 import { libraryExercise } from '../test/library'
 import { renderApp } from '../test/utils'
 
@@ -56,28 +56,56 @@ describe('a new library exercise that looks like one of yours', () => {
   })
 })
 
-describe('moving one of your exercises to a library one yourself', () => {
-  it('moves your history from the exercise page, after you pick and confirm', async () => {
+describe('moving an exercise to another one yourself', () => {
+  it('moves your own exercise to a library one, after you pick and confirm', async () => {
     await seed()
     await db.kv.delete('librarySuggestions') // nothing asked: you go and do it yourself
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     const user = userEvent.setup()
     renderApp(`/exercises/${MINE.id}`)
 
-    await user.click(await screen.findByRole('button', { name: 'Move to a library exercise' }))
-    const picker = await screen.findByRole('dialog', { name: 'Move to a library exercise' })
+    await user.click(await screen.findByRole('button', { name: 'Move to another exercise' }))
+    const picker = await screen.findByRole('dialog', { name: 'Move to another exercise' })
     await user.type(within(picker).getByRole('searchbox'), 'hip')
-    // Only the library's: not your own exercise, and no "+ Create" row.
+    // Not the exercise itself, and no "+ Create" row.
     await user.click(await within(picker).findByRole('button', { name: /Machine Hip Thrust/ }))
     expect(within(picker).queryByRole('button', { name: /Hip thrust machine|Create/ })).toBeNull()
 
     expect(confirm).toHaveBeenCalledWith(
-      'Move your 2 workouts and records to “Machine Hip Thrust”? “Hip thrust machine” goes away.',
+      'Move your 2 workouts and records from “Hip thrust machine” to “Machine Hip Thrust”? “Hip thrust machine” goes away.',
     )
     // You land on the library exercise, with your workouts.
     expect(await screen.findByRole('heading', { name: 'Machine Hip Thrust' })).toBeVisible()
     expect((await db.workouts.get('a'))!.exercise_ids).toEqual([NEW.id])
     expect(await db.customExercises.count()).toBe(0)
     confirm.mockRestore()
+  })
+
+  it('moves a library exercise you logged by mistake to another one; the library keeps it', async () => {
+    await seedDevice({ workouts: [LAST_DAY2] }) // Seated Cable Rows, logged once
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = userEvent.setup()
+    renderApp(`/exercises/${ROW.id}`)
+
+    await user.click(await screen.findByRole('button', { name: 'Move to another exercise' }))
+    const picker = await screen.findByRole('dialog', { name: 'Move to another exercise' })
+    await user.click(await within(picker).findByRole('button', { name: /Wide-Grip Lat Pulldown/ }))
+    expect(confirm).toHaveBeenCalledWith(
+      'Move your 1 workout and records from “Seated Cable Rows” to “Wide-Grip Lat Pulldown”?',
+    )
+
+    expect(await screen.findByRole('heading', { name: 'Wide-Grip Lat Pulldown' })).toBeVisible()
+    expect((await db.workouts.get(LAST_DAY2.id))!.exercise_ids).toEqual([PULLDOWN.id])
+    // It's the pulldown's history now, so that's where the button is.
+    expect(await screen.findByRole('button', { name: 'Move to another exercise' })).toBeVisible()
+    confirm.mockRestore()
+  })
+
+  it('has nothing to move for an exercise you never did', async () => {
+    await seedDevice({ workouts: [LAST_DAY2] })
+    renderApp(`/exercises/${PULLDOWN.id}`)
+    expect(await screen.findByRole('heading', { name: 'Wide-Grip Lat Pulldown' })).toBeVisible()
+    await screen.findByText('Muscles worked')
+    expect(screen.queryByRole('button', { name: 'Move to another exercise' })).toBeNull()
   })
 })
