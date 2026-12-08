@@ -17,6 +17,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Two more exercises: Bayesian Curl (both arms) and Single-Arm Bayesian Curl.
 - Move one of your own exercises to a library exercise yourself: "Move to a library exercise"
   on its page. Your workouts, records, routine and preferences move over.
+- Progress chart: tap a point for its numbers under the chart, with "Open workout" to go to
+  that workout.
 
 ### Changed
 
