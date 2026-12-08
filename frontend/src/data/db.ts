@@ -5,7 +5,7 @@
 import { DEFAULT_REST_SECONDS } from '../lib/rest'
 import { DEFAULT_WEEKLY_TARGET } from './line'
 import Dexie, { type EntityTable } from 'dexie'
-import type { DumbbellChoice } from './dumbbells'
+import type { WeightChoice } from './weightModes'
 import type { MatchSuggestion } from './libraryMatches'
 import type { ExerciseSummary, Settings, StoredRoutine, StoredWorkout } from './types'
 
@@ -29,7 +29,7 @@ class GainsDb extends Dexie {
   customExercises!: EntityTable<ExerciseSummary, 'id'>
   restPrefs!: EntityTable<RestPref, 'exercise_id'>
   machineSettings!: EntityTable<MachineSettings, 'exercise_id'>
-  dumbbellModes!: EntityTable<DumbbellChoice, 'exercise_id'>
+  dumbbellModes!: EntityTable<WeightChoice, 'exercise_id'>
   kv!: EntityTable<KeyValue, 'key'>
 
   constructor(name = 'gains-train') {
@@ -44,7 +44,7 @@ class GainsDb extends Dexie {
     })
     // 2: machine settings per exercise. Dexie adds the table and keeps everything else.
     this.version(2).stores({ machineSettings: 'exercise_id' })
-    // 3: one or two dumbbells per exercise (see data/dumbbells.ts).
+    // 3: what the logged weight means per dumbbell or barbell exercise (data/weightModes.ts).
     this.version(3).stores({ dumbbellModes: 'exercise_id' })
   }
 }

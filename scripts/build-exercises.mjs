@@ -6,8 +6,10 @@
 //   detailed muscles, for the drawn exercises that exist there too (scripts/exercise-map.json,
 //   reviewed by hand). Those keep their free-exercise-db id, so logged workouts stay linked.
 //
+// Exercises neither has (Bayesian Curl) are written out in full in exercise-own.json.
+//
 // Output: exercises.json (the app's library: the drawn exercises, plus the undrawn ones picked
-// in exercise-extra.json), retired.json (the other free-exercise-db exercises, so the app can
+// in exercise-extra.json and those of exercise-own.json), retired.json (the other free-exercise-db exercises, so the app can
 // keep ones you logged as custom exercises), and the drawings as <id>/0.svg (start pose) and
 // <id>/1.svg (end pose). Every name meets the naming standards (check-exercise-names.mjs).
 //
@@ -32,6 +34,8 @@ const ownInstructions = read(
 // free-exercise-db exercises without a drawing that the library has too (by id → their name,
 // tidied up to the naming standards). The app shows their muscles in place of a drawing.
 const extra = read(new URL("./exercise-extra.json", import.meta.url));
+// Our own exercises, in neither dataset: whole records, in free-exercise-db's shape. Undrawn.
+const own = read(new URL("./exercise-own.json", import.meta.url));
 
 /** A name that meets the standards (scripts/check-exercise-names.mjs): Workout Guide's names
  *  get the fixes (Push-up → Push-Up); the names in exercise-extra.json must already pass. */
@@ -137,6 +141,17 @@ for (const [id, name] of Object.entries(extra)) {
     throw new Error(`exercise-extra.json: ${id} is in the library already`);
   used.add(id);
   library.push({ ...match, name: standardName(name, false), images: [] });
+}
+
+for (const exercise of own) {
+  if (used.has(exercise.id) || fed.has(exercise.id))
+    throw new Error(`exercise-own.json: ${exercise.id} exists already`);
+  used.add(exercise.id);
+  library.push({
+    ...exercise,
+    name: standardName(exercise.name, false),
+    images: [],
+  });
 }
 
 const names = new Map();

@@ -1,4 +1,5 @@
-// Notes on sets ("left shoulder twinge"): the ones you wrote before come back as suggestions.
+// Notes ("left shoulder twinge") on a day, an exercise or a set: the ones you wrote before come
+// back as suggestions, whatever they were on.
 import type { StoredWorkout } from './types'
 
 /** The most suggestions shown at once. */
@@ -10,20 +11,23 @@ const MAX_SUGGESTIONS = 6
  */
 export function earlierNotes(workouts: StoredWorkout[]): string[] {
   const notes = new Map<string, { text: string; count: number; last: string }>()
+  function add(written: string | null, when: string) {
+    const text = written?.trim()
+    if (!text) return
+    const key = text.toLowerCase().replace(/\s+/g, ' ')
+    const note = notes.get(key)
+    if (!note) notes.set(key, { text, count: 1, last: when })
+    else {
+      note.count++
+      if (when >= note.last) Object.assign(note, { text, last: when })
+    }
+  }
   for (const w of workouts) {
+    const day = w.ended_at ?? w.performed_on
+    add(w.notes, day)
     for (const we of w.exercises) {
-      for (const s of we.sets) {
-        const text = s.notes?.trim()
-        if (!text) continue
-        const key = text.toLowerCase().replace(/\s+/g, ' ')
-        const when = s.completed_at ?? w.performed_on
-        const note = notes.get(key)
-        if (!note) notes.set(key, { text, count: 1, last: when })
-        else {
-          note.count++
-          if (when >= note.last) Object.assign(note, { text, last: when })
-        }
-      }
+      add(we.notes, day)
+      for (const s of we.sets) add(s.notes, s.completed_at ?? w.performed_on)
     }
   }
   return [...notes.values()]

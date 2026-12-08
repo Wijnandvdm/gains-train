@@ -1,0 +1,37 @@
+[
+  {
+    "id": "bayesian-curl",
+    "name": "Bayesian Curl",
+    "force": "pull",
+    "level": "intermediate",
+    "mechanic": "isolation",
+    "equipment": "cable",
+    "category": "strength",
+    "primaryMuscles": ["biceps"],
+    "secondaryMuscles": ["forearms"],
+    "instructions": [
+      "Set both pulleys of a cable station low, with a handle on each. Take one in each hand, palms forward, and face away from the machine.",
+      "Step forward until the cables pull your arms a little behind your body, and stand in a split stance, leaning slightly forward.",
+      "Curl both handles up, keeping your elbows behind your body the whole time.",
+      "Squeeze at the top, then lower slowly until your arms are straight and your biceps are stretched."
+    ]
+  },
+  {
+    "id": "single-arm-bayesian-curl",
+    "name": "Single-Arm Bayesian Curl",
+    "force": "pull",
+    "level": "intermediate",
+    "mechanic": "isolation",
+    "equipment": "cable",
+    "category": "strength",
+    "primaryMuscles": ["biceps"],
+    "secondaryMuscles": ["forearms"],
+    "instructions": [
+      "Set a cable pulley low, with a single handle. Take it in one hand, palm forward, and face away from the machine.",
+      "Step forward until the cable pulls your arm a little behind your body, and stand in a split stance, leaning slightly forward.",
+      "Curl the handle up, keeping your elbow behind your body the whole time.",
+      "Squeeze at the top, then lower slowly until your arm is straight and your biceps is stretched.",
+      "Do all your reps, then switch arms."
+    ]
+  }
+]

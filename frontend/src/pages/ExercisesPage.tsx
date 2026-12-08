@@ -7,7 +7,12 @@ import { ExerciseThumb } from '../components/ExerciseImage'
 import { SearchIcon } from '../components/icons'
 import { Spinner } from '../components/Spinner'
 import { usePaged } from '../lib/usePaged'
-import { type ExerciseSearch, useExerciseFilters, useExerciseSearch } from '../exercises'
+import {
+  type ExerciseSearch,
+  sectionTitle,
+  useExerciseFilters,
+  useExerciseSearch,
+} from '../exercises'
 
 export function ExercisesPage() {
   // The URL is the source of truth for filters, so back/forward and reloads keep them.
@@ -138,11 +143,19 @@ export function ExercisesPage() {
         <p className="py-8 text-center text-neutral-500">No exercises match these filters.</p>
       ) : (
         <ul className="flex flex-col gap-2">
-          {exercises.map((exercise) => (
-            <li key={exercise.id}>
-              <ExerciseCard exercise={exercise} />
-            </li>
-          ))}
+          {exercises.map((exercise, i) => {
+            const title = sectionTitle(exercises, i, results.done)
+            return (
+              <li key={exercise.id}>
+                {title && (
+                  <h2 className="mt-1 mb-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase">
+                    {title}
+                  </h2>
+                )}
+                <ExerciseCard exercise={exercise} />
+              </li>
+            )
+          })}
         </ul>
       )}
 

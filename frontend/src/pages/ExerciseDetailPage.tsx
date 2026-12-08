@@ -6,9 +6,13 @@ import {
   deleteCustomExercise,
   updateCustomExercise,
 } from '../data/customExercises'
+import { db } from '../data/db'
+import { moveExercise } from '../data/migrate'
 import type { ExerciseSummary } from '../data/types'
+import { plural } from '../lib/format'
+import { ExercisePicker } from '../components/workout/ExercisePicker'
 import { CustomExerciseForm } from '../components/CustomExerciseForm'
-import { DumbbellChoice } from '../components/DumbbellChoice'
+import { WeightChoice } from '../components/WeightChoice'
 import { MachineSettings } from '../components/MachineSettings'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { useAction } from '../lib/useAction'
@@ -104,13 +108,14 @@ function Exercise({ exercise }: { exercise: ExerciseSummary }) {
       </header>
 
       {exercise.is_custom && <CustomControls exercise={exercise} />}
+      <MoveToAnother exercise={exercise} />
 
       <section className="flex flex-col gap-2">
         <h2 className="font-semibold">Exercise preferences</h2>
         <MachineSettings exerciseId={exercise.id} />
       </section>
 
-      <DumbbellChoice exercise={exercise} />
+      <WeightChoice exercise={exercise} />
 
       <MusclesWorked primary={exercise.primary_muscles} secondary={exercise.secondary_muscles} />
 
@@ -177,6 +182,45 @@ function CustomControls({ exercise }: { exercise: ExerciseSummary }) {
         </p>
       )}
       <ErrorMessage error={remove.error} prefix="Couldn't delete:" />
+    </div>
+  )
+}
+
+/**
+ * Logged it as the wrong exercise (Wide-Grip Lat Pulldown, but it was Lat Pulldown), or made
+ * your own and the library has it? Move everything of yours (workouts, records, routine,
+ * preferences) to another exercise. Only shows when there is something to move.
+ */
+function MoveToAnother({ exercise }: { exercise: ExerciseSummary }) {
+  const navigate = useNavigate()
+  const use = useLiveQuery(() => customExerciseUse(exercise.id), [exercise.id])
+  const [picking, setPicking] = useState(false)
+  const move = useAction(async (to: ExerciseSummary) => {
+    const workouts = await db.workouts.where('exercise_ids').equals(exercise.id).count()
+    const what = workouts > 0 ? `your ${plural(workouts, 'workout')} and records` : 'your routine'
+    // Your own exercise has nothing left after the move, so it goes; a library one stays.
+    const after = exercise.is_custom ? ` “${exercise.name}” goes away.` : ''
+    if (!window.confirm(`Move ${what} from “${exercise.name}” to “${to.name}”?${after}`)) return
+    setPicking(false)
+    await moveExercise(exercise.id, to.id)
+    navigate(`/exercises/${to.id}`, { replace: true })
+  })
+  if (!use) return null
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button type="button" className="btn self-start" onClick={() => setPicking(true)}>
+        Move to another exercise
+      </button>
+      <ErrorMessage error={move.error} prefix="Couldn't move it:" />
+      {picking && (
+        <ExercisePicker
+          label="Move to another exercise"
+          moveFrom={exercise.id}
+          onPick={(to) => void move.run(to).catch(() => {})}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </div>
   )
 }

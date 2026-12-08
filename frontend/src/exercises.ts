@@ -70,15 +70,37 @@ export function useExerciseLookup(): ExerciseLookup | undefined {
   )
 }
 
-/** Search results (all of them; screens show them a page at a time). */
+/**
+ * Search results (all of them; screens show them a page at a time): the exercises you've done
+ * before first, then the others, each in the search's own order (A–Z, or best match first).
+ * `done` says which are which, for the headings (see sectionTitle).
+ */
 export function useExerciseSearch(search: ExerciseSearch) {
   const { exercises, error, retry } = useAllExercises()
   const { q, muscle, equipment } = search
-  const data = useMemo(
-    () => exercises && searchExercises(exercises.values(), { q, muscle, equipment }),
-    [exercises, q, muscle, equipment],
-  )
-  return { data, isPending: !data && !error, isError: Boolean(error), retry }
+  // Every exercise that's in one of your workouts.
+  const doneIds = useLiveQuery(() => db.workouts.orderBy('exercise_ids').uniqueKeys(), [])
+  const done = useMemo(() => new Set(doneIds as string[] | undefined), [doneIds])
+  const data = useMemo(() => {
+    if (!exercises || !doneIds) return undefined
+    const found = searchExercises(exercises.values(), { q, muscle, equipment })
+    return [...found.filter((e) => done.has(e.id)), ...found.filter((e) => !done.has(e.id))]
+  }, [exercises, doneIds, done, q, muscle, equipment])
+  return { data, done, isPending: !data && !error, isError: Boolean(error), retry }
+}
+
+/**
+ * The heading above the exercise at `index` in a list from useExerciseSearch, or null: "Done
+ * before" above the first one you've done, "Other exercises" where the rest starts.
+ */
+export function sectionTitle(
+  list: ExerciseSummary[],
+  index: number,
+  done: ReadonlySet<string>,
+): string | null {
+  const here = done.has(list[index]!.id)
+  if (index === 0) return here ? 'Done before' : null
+  return !here && done.has(list[index - 1]!.id) ? 'Other exercises' : null
 }
 
 export function useExerciseFilters(): { data: ExerciseFilters | undefined } {

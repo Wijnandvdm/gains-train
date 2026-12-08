@@ -24,6 +24,7 @@ import {
   formatWeight,
   localDateString,
   parseLocalDate,
+  plural,
 } from '../lib/format'
 
 /** In the order of the buttons; the chart opens on the first (volume per set). */
@@ -60,6 +61,19 @@ export default function ProgressChart({ sessions }: { sessions: SessionPoint[] }
   const range = picked ?? defaultRange(choices)
   const shown = sessions.filter((p) => inRange(p.performed_on, range, today))
   const points = shown.map((p) => ({ ...p, time: parseLocalDate(p.performed_on).getTime() }))
+  // The point you tapped (or have the mouse on): its numbers show under the chart, with a link
+  // to its workout. A tap selects and doesn't open, since points sit close together on a phone.
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const selected = shown.find((p) => p.workout_id === selectedId)
+  const select = (state: { isTooltipActive: boolean; activeTooltipIndex?: unknown }) => {
+    const point = state.isTooltipActive ? points[Number(state.activeTooltipIndex)] : undefined
+    if (point) setSelectedId(point.workout_id)
+  }
+  const dot = {
+    fill: 'var(--color-train-600)',
+    stroke: 'var(--chart-surface)',
+    strokeWidth: 2,
+  }
 
   return (
     <figure className="card flex flex-col gap-2 p-3">
@@ -95,7 +109,12 @@ export default function ProgressChart({ sessions }: { sessions: SessionPoint[] }
 
       <div className="h-56" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={points} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>
+          <LineChart
+            data={points}
+            margin={{ top: 8, right: 12, bottom: 0, left: 0 }}
+            onClick={select}
+            onMouseMove={select}
+          >
             <CartesianGrid stroke="var(--chart-grid)" strokeWidth={1} vertical={false} />
             <XAxis
               dataKey="time"
@@ -117,16 +136,10 @@ export default function ProgressChart({ sessions }: { sessions: SessionPoint[] }
               axisLine={false}
               width={44}
             />
+            {/* Only the vertical line: the numbers show under the chart. */}
             <Tooltip
               cursor={{ stroke: 'var(--color-neutral-400)', strokeWidth: 1 }}
-              content={({ active, payload }) => (
-                <ChartTooltip
-                  active={active}
-                  point={payload?.[0]?.payload as SessionPoint | undefined}
-                  format={format}
-                  value={value}
-                />
-              )}
+              content={() => null}
             />
             <Line
               type="monotone"
@@ -135,23 +148,40 @@ export default function ProgressChart({ sessions }: { sessions: SessionPoint[] }
               strokeWidth={2}
               strokeLinecap="round"
               strokeLinejoin="round"
-              dot={{
-                r: 4,
-                fill: 'var(--color-train-600)',
-                stroke: 'var(--chart-surface)',
-                strokeWidth: 2,
-              }}
-              activeDot={{
-                r: 6,
-                fill: 'var(--color-train-600)',
-                stroke: 'var(--chart-surface)',
-                strokeWidth: 2,
-              }}
+              dot={({ key, cx, cy, payload }) => (
+                <circle
+                  key={key}
+                  cx={cx}
+                  cy={cy}
+                  r={(payload as SessionPoint).workout_id === selected?.workout_id ? 6 : 4}
+                  {...dot}
+                />
+              )}
+              activeDot={{ r: 6, ...dot }}
               isAnimationActive={false}
             />
           </LineChart>
         </ResponsiveContainer>
       </div>
+
+      {selected ? (
+        <p className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
+          <span>
+            <span className="font-semibold">{format(value(selected))}</span>
+            <span className="text-neutral-500">
+              {' '}
+              · {formatDay(selected.performed_on)} · top set{' '}
+              {formatSet(selected.top_weight_kg, selected.top_weight_reps)} ·{' '}
+              {plural(selected.set_count, 'set')}
+            </span>
+          </span>
+          <Link to={`/history/${selected.workout_id}`} className="font-medium underline">
+            Open workout →
+          </Link>
+        </p>
+      ) : (
+        <p className="text-sm text-neutral-500">Tap a point for its numbers and its workout.</p>
+      )}
 
       {/* The same numbers as a table, for screen readers and anyone who prefers them. */}
       <details className="text-sm">
@@ -189,28 +219,5 @@ export default function ProgressChart({ sessions }: { sessions: SessionPoint[] }
         </table>
       </details>
     </figure>
-  )
-}
-
-function ChartTooltip({
-  active,
-  point,
-  format,
-  value,
-}: {
-  active: boolean | undefined
-  point: SessionPoint | undefined
-  format: (v: number) => string
-  value: (p: SessionPoint) => number
-}) {
-  if (!active || !point) return null
-  return (
-    <div className="card px-3 py-2 text-sm shadow-md">
-      <p className="text-xs text-neutral-500">{formatDay(point.performed_on)}</p>
-      <p className="font-semibold">{format(value(point))}</p>
-      <p className="text-xs text-neutral-500">
-        Top set {formatSet(point.top_weight_kg, point.top_weight_reps)} · {point.set_count} sets
-      </p>
-    </div>
   )
 }

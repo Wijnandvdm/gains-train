@@ -27,12 +27,14 @@ import {
   hydrate,
   removeExercise,
   saveSet,
+  setExerciseNote,
   startWorkout,
+  updateWorkout,
   summarize,
   workoutsBetween,
   newSet,
 } from '../data/workouts'
-import { useWeightCount } from '../data/dumbbells'
+import { useWeightCount } from '../data/weightModes'
 import { useExerciseLookup } from '../exercises'
 import { localDateString } from '../lib/format'
 import { historyPrs, type WorkoutPrs } from './prs'
@@ -54,8 +56,10 @@ export function useLastTime(exerciseId: string): { data: ExerciseSession | null 
   return { data }
 }
 
-/** Last time's sets for several exercises at once (exercise id → sets). */
-export function useLastTimes(exerciseIds: string[]): Map<string, WorkoutSet[]> {
+/** Last time's sets (and the note on the exercise) for several exercises at once, by id. */
+export function useLastTimes(
+  exerciseIds: string[],
+): Map<string, { sets: WorkoutSet[]; notes: string | null }> {
   const key = exerciseIds.join('|')
   const sessions = useLiveQuery(
     () =>
@@ -68,7 +72,13 @@ export function useLastTimes(exerciseIds: string[]): Map<string, WorkoutSet[]> {
     [key],
   )
   return useMemo(
-    () => new Map(exerciseIds.map((id, i) => [id, sessions?.[i]?.[0]?.sets ?? []])),
+    () =>
+      new Map(
+        exerciseIds.map((id, i) => {
+          const last = sessions?.[i]?.[0]
+          return [id, { sets: last?.sets ?? [], notes: last?.notes ?? null }]
+        }),
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for exerciseIds
     [key, sessions],
   )
@@ -113,7 +123,12 @@ export function useWorkoutActions() {
   return useMemo(
     () => ({
       /** Start a routine day in one tap: the day's exercises, with the first set logged. */
-      async startDay(day: RoutineDay, firstSet: { weight_kg: number; reps: number }) {
+      async startDay(
+        day: RoutineDay,
+        firstSet: { weight_kg: number; reps: number; notes?: string | null },
+        /** Notes written on the card before the first set: on the day, and on its exercise. */
+        notes: { day: string | null; exercise: string | null } = { day: null, exercise: null },
+      ) {
         await db.transaction('rw', db.workouts, async () => {
           const workoutId = await startWorkout({
             name: day.name,
@@ -121,9 +136,12 @@ export function useWorkoutActions() {
             started_at: new Date().toISOString(),
             routine_day_id: day.id,
           })
+          if (notes.day) await updateWorkout(workoutId, { notes: notes.day })
           for (const [i, { exercise }] of day.exercises.entries()) {
             const workoutExerciseId = await addExercise(workoutId, exercise.id)
             if (i === 0) {
+              if (notes.exercise)
+                await setExerciseNote(workoutId, workoutExerciseId, notes.exercise)
               await saveSet(
                 workoutId,
                 newSet(workoutExerciseId, 1, {
@@ -153,6 +171,9 @@ export function useWorkoutActions() {
       removeExercise,
       moveExercise,
       saveSet,
+      setDayNote: (workoutId: string, note: string | null) =>
+        updateWorkout(workoutId, { notes: note }),
+      setExerciseNote,
       deleteSet: (workoutId: string, set: WorkoutSet) => deleteSet(workoutId, set.id),
       finish: (workoutId: string) => finishWorkout(workoutId),
       discard: (workoutId: string) => deleteWorkout(workoutId),
@@ -161,7 +182,7 @@ export function useWorkoutActions() {
   )
 }
 
-/** Your earlier notes on sets, to suggest when writing one (most used first). */
+/** Your earlier notes (on days, exercises and sets), to suggest when writing one (most used first). */
 export function useEarlierNotes(): string[] {
   const workouts = useLiveQuery(() => db.workouts.toArray(), [])
   return useMemo(() => earlierNotes(workouts ?? []), [workouts])

@@ -8,6 +8,37 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Notes on the whole day and on a whole exercise, besides the ones on a set. The 💬 opens on the
+  exercise; a switch in the sheet changes it to the day or to one set. The day's note shows
+  under the workout's name, an exercise's note comes back on the card the next time you do it.
+- Edit on a past workout takes all three kinds of note too.
+- Two more exercises: Bayesian Curl (both arms) and Single-Arm Bayesian Curl.
+- Move an exercise's history to another exercise yourself, e.g. when you logged Wide-Grip Lat
+  Pulldown but it was Lat Pulldown, or made your own and the library has it: "Move to another
+  exercise" on its page. Your workouts, records, routine and preferences move over.
+- Searching exercises (the Exercises tab and when adding one to a workout or routine) lists the
+  ones you've done before first, under "Done before", then the others.
+- Barbell exercises: choose what the weight you log means, on the exercise's page: the total
+  with the bar, the plates only, or the plates on one side. With the last two you set the bar's
+  weight (20 kg unless you change it), and volume counts the bar and both sides.
+- Switching how a dumbbell or barbell exercise is logged asks whether to convert the sets you
+  logged before, so 20 kg each becomes 40 kg total.
+- Progress chart: tap a point for its numbers under the chart, with "Open workout" to go to
+  that workout.
+
+### Changed
+
+- On the workout card, the 💬 and ⚙ sit under the set number, so a long exercise name
+  (Overhead Tricep Extension) fits in full.
+- The same in the set list under the card: the name and the "Last time" date show in full, with
+  the 💬 under Remove.
+- The ✓ on each row of the set list is gone: a set is done with ✓ Done on the card (also one
+  you added with "+ Add set"), and a done row still turns green. To undo one, delete it with ×.
+- The set list has one 💬 per exercise instead of one on every set, so the rows have room again.
+  A set's note still shows under its row: tap it to change it.
+
 ## [1.6.0] - 2026-12-02
 
 ### Added

@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createCustomExercise } from '../../data/customExercises'
 import type { ExerciseSummary } from '../../data/types'
-import { useExerciseSearch } from '../../exercises'
+import { sectionTitle, useExerciseSearch } from '../../exercises'
 import { usePaged } from '../../lib/usePaged'
 import { CustomExerciseForm } from '../CustomExerciseForm'
 import { ExerciseThumb } from '../ExerciseImage'
@@ -11,13 +11,19 @@ import { Spinner } from '../Spinner'
 /**
  * Full-screen sheet to search for an exercise and add it to the workout. Not in the library?
  * The last row makes it as your own exercise, named as you searched, and adds it.
+ * With `moveFrom` (an exercise's id) it's for moving that exercise's history to another one: the
+ * list leaves that exercise out, and there's no row to make a new one.
  */
 export function ExercisePicker({
   onPick,
   onClose,
+  label = 'Add exercise',
+  moveFrom,
 }: {
   onPick: (exercise: ExerciseSummary) => void
   onClose: () => void
+  label?: string
+  moveFrom?: string
 }) {
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
@@ -37,8 +43,13 @@ export function ExercisePicker({
   }, [onClose])
 
   const results = useExerciseSearch({ q: query || undefined })
-  const { visible: exercises, hasMore, showMore } = usePaged(results.data)
-  const create = query && (
+  // Memoised: usePaged starts over when it gets a new list.
+  const listed = useMemo(
+    () => (moveFrom ? results.data?.filter((e) => e.id !== moveFrom) : results.data),
+    [moveFrom, results.data],
+  )
+  const { visible: exercises, hasMore, showMore } = usePaged(listed)
+  const create = query && !moveFrom && (
     <button
       type="button"
       onClick={() => setCreating(query)}
@@ -52,7 +63,7 @@ export function ExercisePicker({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Add exercise"
+      aria-label={label}
       className="fixed inset-0 z-30 flex flex-col bg-neutral-50 dark:bg-neutral-950"
     >
       <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-3 overflow-hidden p-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-0">
@@ -104,8 +115,9 @@ export function ExercisePicker({
             </div>
           ) : (
             <ul className="flex flex-col gap-2">
-              {exercises.map((exercise) => (
+              {exercises.map((exercise, i) => (
                 <li key={exercise.id}>
+                  <SectionTitle title={sectionTitle(exercises, i, results.done)} />
                   <button
                     type="button"
                     onClick={() => onPick(exercise)}
@@ -136,5 +148,14 @@ export function ExercisePicker({
         </div>
       </div>
     </div>
+  )
+}
+
+function SectionTitle({ title }: { title: string | null }) {
+  if (!title) return null
+  return (
+    <h2 className="mt-1 mb-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase">
+      {title}
+    </h2>
   )
 }

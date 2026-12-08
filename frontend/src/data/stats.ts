@@ -10,7 +10,7 @@
  * Only finished workouts count, and only performed sets (see isPerformed).
  */
 import { e1rm } from '../workout/prs'
-import type { WeightCount } from './dumbbells'
+import { AS_LOGGED, type Load, type WeightCount } from './weightModes'
 import type {
   ExerciseId,
   ExerciseOverview,
@@ -29,9 +29,7 @@ export type PerformedSet = {
   performed_on: string
   weight_kg: number
   reps: number
-  /** How many times the weight counts in volume: 2 for two dumbbells logged as "each". */
-  count: number
-}
+} & Load // how the weight counts in volume: both dumbbells of "each", the bar of "per side"
 
 /** 0.01 kg precision, like the numbers the old API sent. */
 const kg = (value: number) => Math.round(value * 100) / 100
@@ -40,7 +38,7 @@ const kg = (value: number) => Math.round(value * 100) / 100
 export function performedSets(
   workouts: StoredWorkout[],
   exerciseId?: ExerciseId,
-  count: WeightCount = () => 1,
+  count: WeightCount = () => AS_LOGGED,
 ): PerformedSet[] {
   const ordered = workouts
     .filter((w) => w.status === 'completed')
@@ -61,14 +59,17 @@ export function performedSets(
             performed_on: w.performed_on,
             weight_kg: s.weight_kg!,
             reps: s.reps!,
-            count: count(we.exercise_id),
+            ...count(we.exercise_id),
           })),
       ),
   )
 }
 
-const volume = (sets: PerformedSet[]) =>
-  sets.reduce((sum, s) => sum + s.weight_kg * s.reps * s.count, 0)
+/** What a set really moved: its weight as it counts (see Load), times its reps. */
+export const setVolume = (s: { weight_kg: number; reps: number } & Load) =>
+  (s.weight_kg * s.count + s.plus_kg) * s.reps
+
+const volume = (sets: PerformedSet[]) => sets.reduce((sum, s) => sum + setVolume(s), 0)
 
 function groupBy<K>(sets: PerformedSet[], key: (s: PerformedSet) => K): Map<K, PerformedSet[]> {
   const groups = new Map<K, PerformedSet[]>()

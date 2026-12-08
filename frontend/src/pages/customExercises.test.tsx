@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
 import type { ExerciseSummary } from '../data/types'
-import { seedDevice, set, workout } from '../test/device'
+import { LAST_DAY2, seedDevice, set, workout } from '../test/device'
 import { renderApp } from '../test/utils'
 
 const SLED: ExerciseSummary = {
@@ -83,5 +83,24 @@ describe('your own exercises', () => {
       await screen.findByText(/You’ve logged this exercise, so it can’t be deleted/),
     ).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+  })
+})
+
+describe('searching exercises', () => {
+  it('lists the ones you have done before first, then the others', async () => {
+    await seedDevice({ workouts: [LAST_DAY2] }) // you did Seated Cable Rows
+    const user = userEvent.setup()
+    renderApp('/exercises')
+
+    const done = (await screen.findByRole('heading', { name: 'Done before' })).closest('li')!
+    expect(within(done).getByRole('link')).toHaveTextContent('Seated Cable Rows')
+    const others = screen.getByRole('heading', { name: 'Other exercises' }).closest('li')!
+    expect(within(others).getByRole('link')).toHaveTextContent('Wide-Grip Lat Pulldown')
+    expect(done.compareDocumentPosition(others)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+    // A search that finds none of yours: no headings.
+    await user.type(screen.getByRole('searchbox'), 'pulldown')
+    await screen.findByText('1 exercise')
+    expect(screen.queryByRole('heading', { name: /Done before|Other exercises/ })).toBeNull()
   })
 })

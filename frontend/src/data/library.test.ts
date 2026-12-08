@@ -90,8 +90,8 @@ describe.skipIf(!existsSync(REAL))('the downloaded dataset', () => {
     const exercises = (
       JSON.parse(readFileSync(REAL, 'utf8')) as Parameters<typeof fromRaw>[0][]
     ).map(fromRaw)
-    expect(exercises.length).toBe(450)
-    expect(new Set(exercises.map((e) => e.id)).size).toBe(450)
+    expect(exercises.length).toBe(452)
+    expect(new Set(exercises.map((e) => e.id)).size).toBe(452)
     const drawn = exercises.filter((e) => e.image_urls.length > 0)
     expect(drawn.length).toBe(302)
     expect(drawn.every((e) => e.image_urls.length === 2)).toBe(true)

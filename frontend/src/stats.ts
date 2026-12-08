@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { db } from './data/db'
 import { exerciseStats, overview } from './data/stats'
 import type { ExerciseOverview, ExerciseStats } from './data/types'
-import { useWeightCount } from './data/dumbbells'
+import { useWeightCount } from './data/weightModes'
 import { useExerciseLookup } from './exercises'
 
 /** Records and per-session progress for one exercise (finished workouts only). */

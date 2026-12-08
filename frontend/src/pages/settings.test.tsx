@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { exportBackup } from '../data/backup'
 import { db, getSettings } from '../data/db'
 import { DAY2_ROUTINE, LAST_DAY2, seedDevice } from '../test/device'
-import { renderApp } from '../test/utils'
+import { doSetOnCard, renderApp } from '../test/utils'
 
 /** A backup from your old phone: exported there as the app does, then the device is wiped. */
 async function backupFromOldPhone(): Promise<File> {
@@ -129,11 +129,9 @@ describe('the backup reminder after a workout', () => {
     await user.click(await screen.findByRole('button', { name: 'Start empty workout' }))
     await user.click(await screen.findByRole('button', { name: '+ Add exercise' }))
     await user.click(await screen.findByRole('button', { name: /Seated Cable Rows/ }))
-    const block = await screen.findByRole('region', { name: 'Seated Cable Rows' })
-    await user.click(within(block).getByRole('button', { name: '+ Add set' }))
-    await user.type(await within(block).findByLabelText('Set 1 weight (kg)'), '80')
-    await user.type(within(block).getByLabelText('Set 1 reps'), '10')
-    await user.click(within(block).getByRole('button', { name: 'Set 1 done' }))
+    await screen.findByRole('region', { name: 'Seated Cable Rows' })
+    await doSetOnCard(user, { kg: '80', reps: '10' })
+    await screen.findByText('1 set done')
     await user.click(screen.getByRole('button', { name: 'Finish' }))
     await screen.findByText(/Workout saved/)
     return user

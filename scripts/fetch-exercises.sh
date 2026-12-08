@@ -4,7 +4,7 @@
 # instructions and muscles from free-exercise-db (https://github.com/yuhonas/free-exercise-db,
 # public domain) where they match (scripts/exercise-map.json), else hand-written ones
 # (scripts/exercise-instructions.json); plus undrawn free-exercise-db exercises picked in
-# scripts/exercise-extra.json. See scripts/build-exercises.mjs.
+# scripts/exercise-extra.json, and our own in scripts/exercise-own.json. See scripts/build-exercises.mjs.
 # The app serves these as static files. Both sources are pinned, so everyone gets the same
 # library. Skips the work when that version is already there. Usage: scripts/fetch-exercises.sh [--force]
 set -euo pipefail
@@ -14,7 +14,7 @@ WG_COMMIT=aac599224bb9780305239607ef98540b7e0ce389
 target="$root/frontend/public/exercises"
 # Rebuild when a source, the mapping, the written instructions, the undrawn exercises, the
 # naming standards or the build script changes.
-version="$FED_COMMIT $WG_COMMIT $(cat "$root/scripts/exercise-map.json" "$root/scripts/exercise-instructions.json" "$root/scripts/exercise-extra.json" "$root/scripts/check-exercise-names.mjs" "$root/scripts/build-exercises.mjs" | sha1sum | cut -c1-12)"
+version="$FED_COMMIT $WG_COMMIT $(cat "$root/scripts/exercise-map.json" "$root/scripts/exercise-instructions.json" "$root/scripts/exercise-extra.json" "$root/scripts/exercise-own.json" "$root/scripts/check-exercise-names.mjs" "$root/scripts/build-exercises.mjs" | sha1sum | cut -c1-12)"
 
 if [ "${1:-}" != "--force" ] && [ "$(cat "$target/VERSION" 2>/dev/null)" = "$version" ]; then
   echo "Exercise library already present"

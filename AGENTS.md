@@ -1,0 +1,2 @@
+- Keep It Simple Stupid (KISS): build the simplest thing that works, and nothing for cases that don't exist yet. No over-engineering!
+- Screen tests: the app shows its data a moment after every render, click and save (it loads from the database), so look things up with `await findBy…` or `waitFor`, never with a bare `getBy…` straight after one, and wait until the screen has settled (the card shows its final numbers) before the next click.

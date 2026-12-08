@@ -64,6 +64,7 @@ async function someData() {
   await updateSettings({ theme: 'dark' }) // a choice that isn't the default
   await db.restPrefs.add({ exercise_id: 'Hack_Squat', rest_seconds: 195 })
   await db.dumbbellModes.add({ exercise_id: 'Hack_Squat', mode: 'total' })
+  await db.dumbbellModes.add({ exercise_id: 'Barbell_Full_Squat', mode: 'side', bar_kg: 15 })
   await db.machineSettings.add({
     exercise_id: 'Hack_Squat',
     settings: [
