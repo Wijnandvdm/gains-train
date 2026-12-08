@@ -22,6 +22,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - On the workout card, the 💬 and ⚙ sit under the set number, so a long exercise name
   (Overhead Tricep Extension) fits in full.
+- The same in the set list under the card: the name and the "Last time" date show in full, with
+  the 💬 under Remove.
 - The ✓ on each row of the set list is gone: a set is done with ✓ Done on the card (also one
   you added with "+ Add set"), and a done row still turns green. To undo one, delete it with ×.
 - The set list has one 💬 per exercise instead of one on every set, so the rows have room again.

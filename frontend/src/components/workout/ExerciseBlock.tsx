@@ -63,31 +63,37 @@ export function ExerciseBlock({
 
   return (
     <section className="card flex flex-col gap-2 p-3" aria-label={exercise.name}>
-      <header className="flex items-center gap-3">
+      <header className="flex items-start gap-3">
         {dragHandle}
         <ExerciseThumb exercise={exercise} />
         <div className="min-w-0 flex-1">
-          <Link to={`/exercises/${exercise.id}`} className="block truncate font-semibold">
+          <Link
+            to={`/exercises/${exercise.id}`}
+            className="line-clamp-3 leading-snug font-semibold"
+          >
             {exercise.name}
           </Link>
-          <p className="truncate text-sm text-neutral-500">
+          <p className="text-sm text-neutral-500">
             {lastTime ? `Last time: ${formatDay(lastTime.performed_on)}` : 'First time'}
           </p>
           <RestPicker exercise={exercise} />
         </div>
-        <NoteIconButton
-          label={`${hasNotes ? 'Notes' : 'Add a note'} on ${exercise.name}`}
-          filled={hasNotes}
-          onClick={() => setWriting(EXERCISE)}
-          className="p-1.5"
-        />
-        <button
-          type="button"
-          onClick={remove}
-          className="rounded-md px-2 py-1 text-sm text-neutral-500 hover:text-error-600 dark:hover:text-error-400"
-        >
-          Remove
-        </button>
+        {/* Remove, with the 💬 under it: the name gets the rest of the width. */}
+        <div className="flex shrink-0 flex-col items-end">
+          <button
+            type="button"
+            onClick={remove}
+            className="rounded-md px-2 py-1 text-sm text-neutral-500 hover:text-error-600 dark:hover:text-error-400"
+          >
+            Remove
+          </button>
+          <NoteIconButton
+            label={`${hasNotes ? 'Notes' : 'Add a note'} on ${exercise.name}`}
+            filled={hasNotes}
+            onClick={() => setWriting(EXERCISE)}
+            className="p-1.5"
+          />
+        </div>
       </header>
       {workoutExercise.notes && (
         <button
