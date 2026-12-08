@@ -5,9 +5,9 @@
  */
 import { localDateString, parseLocalDate, plural } from '../lib/format'
 import { detectPRs } from '../workout/prs'
-import type { WeightCount } from './dumbbells'
+import type { WeightCount } from './weightModes'
 import { gainsLine, type LineWeek, MAX_TICKETS, nextMonday, weekOf } from './line'
-import { type PerformedSet, performedSets } from './stats'
+import { type PerformedSet, performedSets, setVolume } from './stats'
 import type { StoredRoutine, StoredWorkout } from './types'
 
 export type StampKind =
@@ -493,10 +493,7 @@ export function passport(
   // Weight hauled, in tonnes, workout by workout
   const perWorkout = new Map<string, number>()
   for (const s of performedSets(done, undefined, count)) {
-    perWorkout.set(
-      s.workout_id,
-      (perWorkout.get(s.workout_id) ?? 0) + s.weight_kg * s.reps * s.count,
-    )
+    perWorkout.set(s.workout_id, (perWorkout.get(s.workout_id) ?? 0) + setVolume(s))
   }
   let total = 0
   const hauled = done.map((w) => {
@@ -809,7 +806,7 @@ export function passport(
       'dumbbells',
       'Two dumbbells',
       'Logged two dumbbells as the weight of each.',
-      workoutsWith((s) => s.count === 2),
+      workoutsWith((s) => s.count === 2 && s.plus_kg === 0), // not a barbell's two sides
       { badge: '2×', unit: 'each', once: true },
     ),
     again(

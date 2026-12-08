@@ -20,6 +20,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   exercise" on its page. Your workouts, records, routine and preferences move over.
 - Searching exercises (the Exercises tab and when adding one to a workout or routine) lists the
   ones you've done before first, under "Done before", then the others.
+- Barbell exercises: choose what the weight you log means, on the exercise's page: the total
+  with the bar, the plates only, or the plates on one side. With the last two you set the bar's
+  weight (20 kg unless you change it), and volume counts the bar and both sides.
+- Switching how a dumbbell or barbell exercise is logged asks whether to convert the sets you
+  logged before, so 20 kg each becomes 40 kg total.
 - Progress chart: tap a point for its numbers under the chart, with "Open workout" to go to
   that workout.
 

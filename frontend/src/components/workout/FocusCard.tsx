@@ -4,7 +4,7 @@ import { formatSet, parseReps, parseWeight, weightInputText } from '../../lib/fo
 import { fitFontSize } from '../../lib/fitText'
 import type { SetRecord, WorkoutSet } from '../../data/types'
 import { type NextSet, weightStep } from '../../workout/plan'
-import { useDumbbellMode, weightUnit } from '../../data/dumbbells'
+import { useWeightChoice, weightUnit } from '../../data/weightModes'
 import { ExerciseThumb } from '../ExerciseImage'
 import { MachineSettings } from '../MachineSettings'
 import { useExerciseStats } from '../../stats'
@@ -47,7 +47,7 @@ export function FocusCard({
   const [reps, setReps] = useState(toText(next.prefill.reps))
   const step = weightStep(exercise)
   // "kg each" or "kg total" for two-dumbbell exercises, so it's clear what to type.
-  const unit = weightUnit(useDumbbellMode(exercise) ?? null)
+  const unit = weightUnit(useWeightChoice(exercise)?.mode ?? null)
   // Exercise preferences show while you set up the machine, until the exercise's first set is
   // done; after that the ⚙ shows them again.
   const setUp = next.item.sets.some((s) => s.completed_at)

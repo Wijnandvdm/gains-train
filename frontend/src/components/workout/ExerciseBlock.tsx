@@ -7,7 +7,7 @@ import { useLastTime, useWorkoutActions } from '../../workout/hooks'
 import { prsForSets } from '../../workout/prs'
 import { matchPrevious, setLabels } from '../../workout/sets'
 import { useExerciseStats } from '../../stats'
-import { useDumbbellMode, weightUnit } from '../../data/dumbbells'
+import { useWeightChoice, weightUnit } from '../../data/weightModes'
 import { ExerciseThumb } from '../ExerciseImage'
 import { RestPicker } from './RestPicker'
 import { SetRow } from './SetRow'
@@ -36,7 +36,7 @@ export function ExerciseBlock({
   const actions = useWorkoutActions()
   const lastTime = useLastTime(exercise.id).data
   const labels = setLabels(sets)
-  const unit = weightUnit(useDumbbellMode(exercise) ?? null)
+  const unit = weightUnit(useWeightChoice(exercise)?.mode ?? null)
   const previous = matchPrevious(sets, lastTime?.sets ?? [])
   // The note sheet, and what it opens on (the exercise, or a set whose note was tapped).
   const [writing, setWriting] = useState<string | null>(null)

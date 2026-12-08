@@ -12,7 +12,7 @@ import type { ExerciseSummary } from '../data/types'
 import { plural } from '../lib/format'
 import { ExercisePicker } from '../components/workout/ExercisePicker'
 import { CustomExerciseForm } from '../components/CustomExerciseForm'
-import { DumbbellChoice } from '../components/DumbbellChoice'
+import { WeightChoice } from '../components/WeightChoice'
 import { MachineSettings } from '../components/MachineSettings'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { useAction } from '../lib/useAction'
@@ -115,7 +115,7 @@ function Exercise({ exercise }: { exercise: ExerciseSummary }) {
         <MachineSettings exerciseId={exercise.id} />
       </section>
 
-      <DumbbellChoice exercise={exercise} />
+      <WeightChoice exercise={exercise} />
 
       <MusclesWorked primary={exercise.primary_muscles} secondary={exercise.secondary_muscles} />
 

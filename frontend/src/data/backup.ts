@@ -8,7 +8,8 @@
  *   custom-exercises.csv  your own exercises
  *   rest-times.csv        your rest time per exercise
  *   machine-settings.csv  your machine settings per exercise, one row per setting (since 3)
- *   dumbbells.csv         one or two dumbbells per exercise, as you chose them (since 3)
+ *   dumbbells.csv         what the weight you log means per dumbbell or barbell exercise, as
+ *                         you chose it, with the bar's weight for barbells (since 3)
  *   settings.csv          your settings, plus the file's format, version and date
  */
 import { readCsv, toCsv } from '../lib/csv'
@@ -22,7 +23,7 @@ import {
   type RestPref,
   updateSettings,
 } from './db'
-import type { DumbbellChoice, DumbbellMode } from './dumbbells'
+import { WEIGHT_MODES, type WeightChoice, type WeightMode } from './weightModes'
 import { loadLibrary } from './library'
 import { syncWithLibrary } from './migrate'
 import type {
@@ -50,7 +51,7 @@ export type Backup = {
   /** Since version 3; older backups have none. */
   machine_settings: MachineSettings[]
   /** Since version 3; older backups have none. */
-  dumbbell_modes: DumbbellChoice[]
+  dumbbell_modes: WeightChoice[]
   routine: StoredRoutine | null
   settings: Settings
 }
@@ -131,7 +132,7 @@ const CUSTOM_COLUMNS = [
 ]
 const REST_COLUMNS = ['exercise', 'rest_seconds', 'exercise_id']
 const MACHINE_COLUMNS = ['exercise', 'setting', 'value', 'exercise_id']
-const DUMBBELL_COLUMNS = ['exercise', 'dumbbells', 'exercise_id']
+const DUMBBELL_COLUMNS = ['exercise', 'dumbbells', 'bar_kg', 'exercise_id']
 const SETTINGS_COLUMNS = ['setting', 'value']
 
 const text = (v: string | number | null | undefined) =>
@@ -224,6 +225,7 @@ async function backupToZip(backup: Backup): Promise<Uint8Array> {
   const dumbbells = backup.dumbbell_modes.map((d) => ({
     exercise: nameOf(d.exercise_id),
     dumbbells: d.mode,
+    bar_kg: text(d.bar_kg),
     exercise_id: d.exercise_id,
   }))
 
@@ -399,13 +401,18 @@ async function zipToBackup(bytes: Uint8Array): Promise<Backup> {
     }
   }
 
-  const modes: DumbbellMode[] = ['one', 'each', 'total']
-  const dumbbell_modes: DumbbellChoice[] = files['dumbbells.csv']
-    ? table(files, 'dumbbells.csv', ['exercise_id', 'dumbbells'], strFromU8).flatMap((r) =>
-        modes.includes(r.dumbbells as DumbbellMode)
-          ? [{ exercise_id: r.exercise_id!, mode: r.dumbbells as DumbbellMode }]
-          : [],
-      )
+  const dumbbell_modes: WeightChoice[] = files['dumbbells.csv']
+    ? table(files, 'dumbbells.csv', ['exercise_id', 'dumbbells'], strFromU8).flatMap((r) => {
+        if (!WEIGHT_MODES.includes(r.dumbbells as WeightMode)) return []
+        const bar = Number(r.bar_kg)
+        return [
+          {
+            exercise_id: r.exercise_id!,
+            mode: r.dumbbells as WeightMode,
+            ...(bar > 0 && { bar_kg: bar }),
+          },
+        ]
+      })
     : []
 
   return {

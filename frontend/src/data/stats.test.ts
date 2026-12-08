@@ -18,6 +18,7 @@ const s = (
   weight_kg,
   reps,
   count: 1,
+  plus_kg: 0,
 })
 
 describe('stats', () => {

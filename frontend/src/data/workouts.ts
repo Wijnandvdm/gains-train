@@ -3,7 +3,7 @@
  * Each workout is one document with its exercises and sets nested inside.
  */
 import { uuid } from '../lib/uuid'
-import type { WeightCount } from './dumbbells'
+import { AS_LOGGED, type WeightCount } from './weightModes'
 import { db } from './db'
 import type {
   ExerciseId,
@@ -125,10 +125,10 @@ export function hydrate(w: StoredWorkout, lookup: ExerciseLookup): WorkoutDetail
 export function summarize(
   w: StoredWorkout,
   lookup: ExerciseLookup,
-  count: WeightCount = () => 1,
+  count: WeightCount = () => AS_LOGGED,
 ): WorkoutSummary {
   const done = w.exercises.flatMap((we) =>
-    we.sets.filter((s) => isPerformed(s, w)).map((s) => ({ ...s, count: count(we.exercise_id) })),
+    we.sets.filter((s) => isPerformed(s, w)).map((s) => ({ ...s, ...count(we.exercise_id) })),
   )
   return {
     id: w.id,
@@ -140,7 +140,7 @@ export function summarize(
     ended_at: w.ended_at,
     exercise_names: w.exercises.map((we) => lookup(we.exercise_id).name),
     set_count: done.length,
-    volume_kg: done.reduce((sum, s) => sum + s.weight_kg! * s.reps! * s.count, 0),
+    volume_kg: done.reduce((sum, s) => sum + (s.weight_kg! * s.count + s.plus_kg) * s.reps!, 0),
   }
 }
 

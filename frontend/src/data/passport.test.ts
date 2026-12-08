@@ -745,7 +745,7 @@ describe('the stamps you can earn again', () => {
       ],
       { ...LINE, depot: new Set(['2026-09-14', '2026-12-28']) }, // the second is still to come
       LIB,
-      (id) => (id === 'Curl' ? 2 : 1), // Curl logged as two dumbbells, "each"
+      (id) => ({ count: id === 'Curl' ? 2 : 1, plus_kg: 0 }), // Curl logged as two dumbbells, "each"
       { preferences: new Set(['Rows']), lastBackupAt: '2026-09-20T10:00:00Z' },
     )
     expect(counted(p, 'features')).toEqual([
@@ -778,7 +778,7 @@ describe('the stamps you can earn again', () => {
       ],
       { ...LINE, depot: new Set(['2026-09-14', '2026-09-28']) },
       LIB,
-      (id) => (id === 'Curl' ? 2 : 1),
+      (id) => ({ count: id === 'Curl' ? 2 : 1, plus_kg: 0 }),
       {
         preferences: new Set(['Rows']),
         routine: {

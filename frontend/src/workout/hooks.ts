@@ -34,7 +34,7 @@ import {
   workoutsBetween,
   newSet,
 } from '../data/workouts'
-import { useWeightCount } from '../data/dumbbells'
+import { useWeightCount } from '../data/weightModes'
 import { useExerciseLookup } from '../exercises'
 import { localDateString } from '../lib/format'
 import { historyPrs, type WorkoutPrs } from './prs'
