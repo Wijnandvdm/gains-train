@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-12-08
+
 ### Added
 
 - Notes on the whole day and on a whole exercise, besides the ones on a set. The 💬 opens on the
