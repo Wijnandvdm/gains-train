@@ -672,7 +672,6 @@ function ActiveWorkout({
             workoutId={workout.id}
             dayNote={workout.notes}
             workoutExercise={we}
-            onSetCompleted={restTimer.startFor}
             onRemoved={() => removed(we.exercise)}
             dragHandle={workout.exercises.length > 1 ? dragHandle : undefined}
           />

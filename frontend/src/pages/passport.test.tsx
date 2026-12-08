@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { formatDay, formatShortDay } from '../lib/format'
 import { ROW, seedDevice, set, workout } from '../test/device'
-import { renderApp } from '../test/utils'
+import { doSetOnCard, renderApp } from '../test/utils'
 
 describe('the passport', () => {
   it('shows earned stamps and the next ones on the Progress tab', async () => {
@@ -91,11 +91,9 @@ describe('the passport', () => {
     await user.click(await screen.findByRole('button', { name: 'Start empty workout' }))
     await user.click(await screen.findByRole('button', { name: '+ Add exercise' }))
     await user.click(await screen.findByRole('button', { name: /Seated Cable Rows/ }))
-    const block = await screen.findByRole('region', { name: 'Seated Cable Rows' })
-    await user.click(within(block).getByRole('button', { name: '+ Add set' }))
-    await user.type(await within(block).findByLabelText('Set 1 weight (kg)'), '80')
-    await user.type(within(block).getByLabelText('Set 1 reps'), '10')
-    await user.click(within(block).getByRole('button', { name: 'Set 1 done' }))
+    await screen.findByRole('region', { name: 'Seated Cable Rows' })
+    await doSetOnCard(user, { kg: '80', reps: '10' })
+    await screen.findByText('1 set done')
     await user.click(screen.getByRole('button', { name: 'Finish' }))
 
     expect(await screen.findByText('New stamp in your passport!')).toBeVisible()

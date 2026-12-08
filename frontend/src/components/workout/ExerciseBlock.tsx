@@ -1,6 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { ExerciseSummary, WorkoutExercise } from '../../data/types'
+import type { WorkoutExercise } from '../../data/types'
 import { formatDay } from '../../lib/format'
 import { newSet } from '../../data/workouts'
 import { useLastTime, useWorkoutActions } from '../../workout/hooks'
@@ -19,8 +19,6 @@ type Props = {
   workoutExercise: WorkoutExercise
   /** The note on the whole day: the 💬 can write that one too. */
   dayNote: string | null
-  /** Starts the rest timer for this exercise. */
-  onSetCompleted: (exercise: ExerciseSummary) => void
   /** After the exercise was removed from the workout. */
   onRemoved?: () => void
   /** The ≡ to drag the card by, when the cards can be reordered. */
@@ -31,7 +29,6 @@ export function ExerciseBlock({
   workoutId,
   workoutExercise,
   dayNote,
-  onSetCompleted,
   onRemoved,
   dragHandle,
 }: Props) {
@@ -130,12 +127,11 @@ export function ExerciseBlock({
 
       {sets.length > 0 && (
         <div>
-          <div className="grid grid-cols-[2.25rem_1fr_4.5rem_3.5rem_2.5rem_1.75rem] gap-1.5 px-1 text-xs font-medium text-neutral-500 uppercase">
+          <div className="grid grid-cols-[2.25rem_1fr_4.5rem_3.5rem_1.75rem] gap-1.5 px-1 text-xs font-medium text-neutral-500 uppercase">
             <span className="text-center">Set</span>
             <span>Previous</span>
             <span className="text-center">{unit}</span>
             <span className="text-center">Reps</span>
-            <span />
             <span />
           </div>
           <ol className="flex flex-col">
@@ -149,7 +145,6 @@ export function ExerciseBlock({
                 onNote={() => setWriting(set.id)}
                 onSave={(next) => actions.saveSet(workoutId, next)}
                 onDelete={() => actions.deleteSet(workoutId, set)}
-                onCompleted={() => onSetCompleted(exercise)}
               />
             ))}
           </ol>

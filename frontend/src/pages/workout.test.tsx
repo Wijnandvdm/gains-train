@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { formatDay } from '../lib/format'
 import { LAST_DAY2, loggedSets, PULLDOWN, ROW, seedDevice } from '../test/device'
-import { renderApp } from '../test/utils'
+import { doSetOnCard, renderApp } from '../test/utils'
 
 const seed = () => seedDevice({ workouts: [LAST_DAY2] })
 
@@ -25,27 +25,17 @@ describe('live workout', () => {
     expect(weight).toHaveAttribute('placeholder', '80')
     expect(within(block).getByLabelText('Set 1 reps')).toHaveAttribute('placeholder', '12')
 
-    // …and ticking the empty row logs exactly those, then starts the rest timer.
-    await user.click(within(block).getByRole('button', { name: 'Set 1 done' }))
-    await waitFor(() =>
-      expect(within(block).getByRole('button', { name: 'Set 1 done' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-      ),
-    )
-    expect(screen.getByRole('timer', { name: 'Rest timer' })).toHaveTextContent('1:30')
-
-    // Second set: copies the row above; change the reps and tick.
-    await user.click(within(block).getByRole('button', { name: '+ Add set' }))
-    const reps2 = await within(block).findByLabelText('Set 2 reps')
-    await user.clear(reps2)
-    await user.type(reps2, '11')
-    await user.click(within(block).getByRole('button', { name: 'Set 2 done' }))
+    // …and ✓ Done on the card logs exactly those in that row, then starts the rest timer.
+    await doSetOnCard(user, { shows: { kg: '80', reps: '12' } })
     await waitFor(async () =>
-      expect(await loggedSets('in_progress')).toEqual([
-        `${ROW.id}: 80×12 ✓`, // ticked with last time's numbers
-        `${ROW.id}: 80×11 ✓`, // copied from the row above, reps edited
-      ]),
+      expect(await loggedSets('in_progress')).toEqual([`${ROW.id}: 80×12 ✓`]),
+    )
+    expect(await screen.findByRole('timer', { name: 'Rest timer' })).toHaveTextContent('1:30')
+
+    // Second set: last time's set 2 (80 × 10), with the reps changed.
+    await doSetOnCard(user, { shows: { kg: '80', reps: '10' }, reps: '11' })
+    await waitFor(async () =>
+      expect(await loggedSets('in_progress')).toEqual([`${ROW.id}: 80×12 ✓`, `${ROW.id}: 80×11 ✓`]),
     )
 
     await user.click(screen.getByRole('button', { name: 'Finish' }))
@@ -64,10 +54,8 @@ describe('live workout', () => {
     await user.click(await screen.findByRole('button', { name: '+ Add exercise' }))
     await user.click(await screen.findByRole('button', { name: /Wide-Grip Lat Pulldown/ }))
     const block = await screen.findByRole('region', { name: 'Wide-Grip Lat Pulldown' })
-    await user.click(within(block).getByRole('button', { name: '+ Add set' }))
-    await user.type(await within(block).findByLabelText('Set 1 weight (kg)'), '85')
-    await user.type(within(block).getByLabelText('Set 1 reps'), '10')
-    await user.click(within(block).getByRole('button', { name: 'Set 1 done' }))
+    expect(block).toBeVisible()
+    await doSetOnCard(user, { kg: '85', reps: '10' })
     await waitFor(async () =>
       expect(await loggedSets('in_progress')).toEqual([`${PULLDOWN.id}: 85×10 ✓`]),
     )
@@ -76,14 +64,11 @@ describe('live workout', () => {
     cleanup()
     renderApp('/workout')
     const again = await screen.findByRole('region', { name: 'Wide-Grip Lat Pulldown' })
-    expect(within(again).getByRole('button', { name: 'Set 1 done' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    expect(within(again).getByLabelText('Set 1 weight (kg)')).toHaveValue('85')
+    expect(await within(again).findByLabelText('Set 1 weight (kg)')).toHaveValue('85')
+    expect(await loggedSets('in_progress')).toEqual([`${PULLDOWN.id}: 85×10 ✓`])
   })
 
-  it('asks for reps when ticking a set with nothing to go on', async () => {
+  it('needs reps before a set can be done, with nothing to go on', async () => {
     await seed()
     const user = userEvent.setup()
     renderApp('/workout')
@@ -93,32 +78,23 @@ describe('live workout', () => {
     await user.click(await screen.findByRole('button', { name: /Wide-Grip Lat Pulldown/ }))
     const block = await screen.findByRole('region', { name: 'Wide-Grip Lat Pulldown' })
     expect(within(block).getByText('First time')).toBeVisible()
-    await user.click(within(block).getByRole('button', { name: '+ Add set' }))
-    await user.click(await within(block).findByRole('button', { name: 'Set 1 done' }))
-
-    expect(within(block).getByRole('button', { name: 'Set 1 done' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    )
-    expect(within(block).getByLabelText('Set 1 reps')).toHaveClass('border-error-500!')
+    const card = await screen.findByRole('region', { name: 'Current set' })
+    expect(within(card).getByLabelText('reps')).toHaveValue('')
+    expect(within(card).getByRole('button', { name: '✓ Done' })).toBeDisabled()
   })
 })
 
 describe('personal records', () => {
-  it('marks a set that beats your records as a PR, right when it is ticked', async () => {
+  it('marks a set that beats your records as a PR, right when it is done', async () => {
     await seed() // last time: 80 × 12, so the best e1RM is 112
     const user = userEvent.setup()
     renderApp('/workout')
 
     await user.click(await screen.findByRole('button', { name: /Day2 · Back & Triceps/ }))
     const block = await screen.findByRole('region', { name: 'Seated Cable Rows' })
-    await user.click(within(block).getByRole('button', { name: '+ Add set' }))
-    await user.type(await within(block).findByLabelText('Set 1 weight (kg)'), '82.5')
-    // 82.5 × 12: heavier than 80 kg, and e1RM 115.5 beats 112.
-    await user.type(within(block).getByLabelText('Set 1 reps'), '12')
     expect(within(block).queryByRole('img', { name: /Personal record/ })).toBeNull()
-
-    await user.click(within(block).getByRole('button', { name: 'Set 1 done' }))
+    // 82.5 × 12: heavier than 80 kg, and e1RM 115.5 beats 112.
+    await doSetOnCard(user, { shows: { kg: '80', reps: '12' }, kg: '82.5' })
     expect(
       await within(block).findByRole('img', {
         name: 'Personal record: Heaviest weight, Best estimated 1RM',
@@ -129,8 +105,8 @@ describe('personal records', () => {
     expect(within(block).getByRole('note')).toHaveTextContent('Heaviest weight yet.')
 
     // Same again: it only ties the set before it, so no second badge.
-    await user.click(within(block).getByRole('button', { name: '+ Add set' }))
-    await user.click(await within(block).findByRole('button', { name: 'Set 2 done' }))
+    await doSetOnCard(user, { shows: { kg: '80', reps: '10' }, kg: '82.5', reps: '12' })
+    await waitFor(async () => expect(await loggedSets('in_progress')).toHaveLength(2))
     expect(within(block).getAllByRole('img', { name: /Personal record/ })).toHaveLength(1)
   })
 })

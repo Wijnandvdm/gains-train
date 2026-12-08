@@ -8,7 +8,7 @@ type Props = {
   set: WorkoutSet
   /** "1", "2", … for work sets; "W" for warm-ups */
   label: string
-  /** The matching set from last time, shown as a hint and used when ticking an empty row. */
+  /** The matching set from last time, shown as a hint. */
   previous: WorkoutSet | undefined
   /** Records this set beat (empty if none). */
   prs: PrKind[]
@@ -16,25 +16,15 @@ type Props = {
   onNote: () => void
   onSave: (set: WorkoutSet) => void
   onDelete: () => void
-  onCompleted: () => void
 }
 
 const toText = weightInputText
 
-export function SetRow({
-  set,
-  label,
-  previous,
-  prs,
-  onNote,
-  onSave,
-  onDelete,
-  onCompleted,
-}: Props) {
-  // Typing edits a local draft; it's saved on blur or when ticking (not per keystroke).
+export function SetRow({ set, label, previous, prs, onNote, onSave, onDelete }: Props) {
+  // Typing edits a local draft; it's saved on blur (not per keystroke). A set is done on the
+  // workout card (✓ Done), not here: a done row turns green.
   const [weight, setWeight] = useState(toText(set.weight_kg))
   const [reps, setReps] = useState(toText(set.reps))
-  const [needsReps, setNeedsReps] = useState(false)
   // When the saved values change elsewhere (e.g. the focus card filled this row), show them.
   // (React's "adjust state when a prop changes" pattern: no remount, so focus is kept.)
   // Per field: saving the weight lands a moment later and mustn't wipe reps being typed.
@@ -53,31 +43,12 @@ export function SetRow({
     if (next.weight_kg !== set.weight_kg || next.reps !== set.reps) onSave(next)
   }
 
-  function toggleDone() {
-    if (done) {
-      onSave({ ...set, completed_at: null })
-      return
-    }
-    // Empty fields take last time's numbers (what the faint placeholders showed).
-    const weightKg = parseWeight(weight) ?? previous?.weight_kg ?? 0
-    const repCount = parseReps(reps) ?? previous?.reps ?? null
-    if (repCount === null) {
-      setNeedsReps(true)
-      return
-    }
-    setNeedsReps(false)
-    setWeight(toText(weightKg))
-    setReps(toText(repCount))
-    onSave({ ...set, weight_kg: weightKg, reps: repCount, completed_at: new Date().toISOString() })
-    onCompleted()
-  }
-
   const input =
     'w-full rounded-md border border-transparent bg-neutral-100 px-1 py-1.5 text-center tabular-nums outline-none placeholder:text-neutral-400 focus:border-train-500 dark:bg-neutral-800 dark:placeholder:text-neutral-500'
 
   return (
     <li
-      className={`grid grid-cols-[2.25rem_1fr_4.5rem_3.5rem_2.5rem_1.75rem] items-center gap-1.5 rounded-lg px-1 py-1 ${
+      className={`grid grid-cols-[2.25rem_1fr_4.5rem_3.5rem_1.75rem] items-center gap-1.5 rounded-lg px-1 py-1 ${
         done ? 'bg-done-50 dark:bg-done-900/40' : ''
       }`}
     >
@@ -115,27 +86,11 @@ export function SetRow({
         inputMode="numeric"
         value={reps}
         placeholder={previous?.reps != null ? String(previous.reps) : 'reps'}
-        onChange={(e) => {
-          setReps(e.target.value)
-          setNeedsReps(false)
-        }}
+        onChange={(e) => setReps(e.target.value)}
         onBlur={commitDraft}
         onFocus={(e) => e.target.select()}
-        className={`${input} ${needsReps ? 'border-error-500!' : ''}`}
+        className={input}
       />
-      <button
-        type="button"
-        onClick={toggleDone}
-        aria-pressed={done}
-        aria-label={`Set ${label} done`}
-        className={`flex h-9 items-center justify-center rounded-md text-lg font-bold transition ${
-          done
-            ? 'bg-done-700 text-white'
-            : 'bg-neutral-100 text-neutral-400 hover:text-neutral-700 dark:bg-neutral-800'
-        }`}
-      >
-        ✓
-      </button>
       <button
         type="button"
         onClick={onDelete}
