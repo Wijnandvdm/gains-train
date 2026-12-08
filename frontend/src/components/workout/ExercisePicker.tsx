@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { createCustomExercise } from '../../data/customExercises'
 import type { ExerciseSummary } from '../../data/types'
-import { useExerciseSearch } from '../../exercises'
+import { sectionTitle, useExerciseSearch } from '../../exercises'
 import { usePaged } from '../../lib/usePaged'
 import { CustomExerciseForm } from '../CustomExerciseForm'
 import { ExerciseThumb } from '../ExerciseImage'
@@ -115,8 +115,9 @@ export function ExercisePicker({
             </div>
           ) : (
             <ul className="flex flex-col gap-2">
-              {exercises.map((exercise) => (
+              {exercises.map((exercise, i) => (
                 <li key={exercise.id}>
+                  <SectionTitle title={sectionTitle(exercises, i, results.done)} />
                   <button
                     type="button"
                     onClick={() => onPick(exercise)}
@@ -147,5 +148,14 @@ export function ExercisePicker({
         </div>
       </div>
     </div>
+  )
+}
+
+function SectionTitle({ title }: { title: string | null }) {
+  if (!title) return null
+  return (
+    <h2 className="mt-1 mb-2 text-xs font-semibold tracking-wide text-neutral-500 uppercase">
+      {title}
+    </h2>
   )
 }
