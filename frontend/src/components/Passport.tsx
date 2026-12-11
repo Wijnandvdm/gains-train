@@ -158,7 +158,7 @@ function StampList({
   return (
     <div className="flex flex-col gap-2">
       <ul
-        className={`flex gap-3 ${wrap ? 'flex-wrap' : 'scrollbar-none -mx-3 overflow-x-auto px-3 pb-1'}`}
+        className={`flex gap-3 ${wrap ? 'flex-wrap' : 'scrollbar-none -mx-3 overflow-x-auto px-3 pt-2 pb-1'}`}
       >
         {stamps.map((stamp, i) => (
           <li key={stamp.id}>
