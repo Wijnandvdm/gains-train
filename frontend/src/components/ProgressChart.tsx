@@ -107,7 +107,7 @@ export default function ProgressChart({ sessions }: { sessions: SessionPoint[] }
       )}
       <figcaption className="text-sm font-medium">{title}</figcaption>
 
-      <div className="h-56" aria-hidden="true">
+      <div className="h-56 [&_*:focus]:outline-none" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={points}
