@@ -5,9 +5,11 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import { db } from '../data/db'
 import { setLibraryForTests } from '../data/library'
 
-// Role queries are slow in jsdom; with the suite running in parallel, the default 1s wait
-// for elements to appear is occasionally too short and makes tests flaky.
-configure({ asyncUtilTimeout: 5_000 })
+// Role queries are slow in jsdom, and every screen step is several times slower with the whole
+// suite running in parallel (a workout test step that takes 1s alone took over 5s there). The
+// default 1s wait for elements to appear, and later 5s, made tests flaky. A passing test doesn't
+// wait longer: a wait ends as soon as the element is there.
+configure({ asyncUtilTimeout: 10_000 })
 
 // jsdom doesn't lay out pages, so it has no scrollIntoView (every real browser does).
 Element.prototype.scrollIntoView ??= () => {}
