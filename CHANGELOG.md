@@ -24,6 +24,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Settings: the weekly goal card comes first as "Weekly goal", with the Gains Line explained
   under it.
 - The Train yard stamps are earned once, no longer again every 10 workouts.
+- "Other workout" and "Edit routine" on the Workout screen are real buttons now, not small grey
+  links.
 - With all stamps shown, a stamp's explanation opens right under its own row, not under the
   whole group.
 

@@ -336,14 +336,14 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
         />
       )}
 
-      <p className="flex gap-4 text-sm">
-        <Link to="/routine" className="text-neutral-500 underline">
-          Edit routine
-        </Link>
-        <button type="button" onClick={onOther} className="text-neutral-500 underline">
-          Other workout
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={onOther} className="btn">
+          <span aria-hidden="true">⇄</span> Other workout
         </button>
-      </p>
+        <Link to="/routine" className="btn">
+          <span aria-hidden="true">✎</span> Edit routine
+        </Link>
+      </div>
     </>
   )
 }
