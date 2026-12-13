@@ -1,7 +1,9 @@
 // The passport on the Progress tab: stamps you've earned (newest first) and the next one of
-// each kind, or every stamp grouped by kind. Tap a stamp for what it's for (under its row: a
-// bubble would be cut off in the row that scrolls sideways). The rules live in data/passport.ts.
-import { useState } from 'react'
+// each kind, or every stamp grouped by kind. Tap a stamp for what it's for, with a link to the
+// workout that earned it (under its own row: a bubble would be cut off in the row that scrolls
+// sideways). A workout in History shows the stamps it earned. The rules live in data/passport.ts.
+import { Fragment, useState } from 'react'
+import { Link } from 'react-router-dom'
 import type { Passport as PassportData, Stamp, StampKind } from '../data/passport'
 import { formatDay, formatShortDay, plural } from '../lib/format'
 import { usePassport } from '../passport'
@@ -146,44 +148,100 @@ function StampList({
   open,
   onOpen,
   wrap = false,
+  from,
 }: {
   stamps: Stamp[]
   data: PassportData
-  /** The stamp whose explanation shows (under this row, when it's in it). */
+  /** The stamp whose explanation shows (under its row, when it's in this list). */
   open: string | null
   onOpen: (id: string) => void
   wrap?: boolean
+  /** The workout page it's on: no link to that workout itself. */
+  from?: string
 }) {
   const explained = stamps.find((s) => s.id === open)
+  const note = explained && <StampNote stamp={explained} data={data} from={from} />
   return (
     <div className="flex flex-col gap-2">
       <ul
-        className={`flex gap-3 ${wrap ? 'flex-wrap' : 'scrollbar-none -mx-3 overflow-x-auto px-3 pt-2 pb-1'}`}
+        className={
+          wrap
+            ? // A grid that fills gaps with later stamps (dense): the explanation takes a whole
+              // row right after the tapped stamp, and the rest of that stamp's row moves up
+              // before it. So it shows under the stamp's own row.
+              'grid grid-flow-row-dense grid-cols-[repeat(auto-fill,5.25rem)] justify-between gap-3'
+            : 'scrollbar-none -mx-3 flex gap-3 overflow-x-auto px-3 pt-2 pb-1'
+        }
       >
         {stamps.map((stamp, i) => (
-          <li key={stamp.id}>
-            <button
-              type="button"
-              aria-expanded={open === stamp.id}
-              onClick={() => onOpen(stamp.id)}
-              className={`rounded-lg p-0.5 ${open === stamp.id ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
-            >
-              <StampBadge
-                stamp={stamp}
-                progress={data.progress[stamp.kind]}
-                tilt={i % 2 ? 6 : -8}
-              />
-            </button>
-          </li>
+          <Fragment key={stamp.id}>
+            <li>
+              <button
+                type="button"
+                aria-expanded={open === stamp.id}
+                onClick={() => onOpen(stamp.id)}
+                className={`rounded-lg p-0.5 ${open === stamp.id ? 'bg-neutral-100 dark:bg-neutral-800' : ''}`}
+              >
+                <StampBadge
+                  stamp={stamp}
+                  progress={data.progress[stamp.kind]}
+                  tilt={i % 2 ? 6 : -8}
+                />
+              </button>
+            </li>
+            {wrap && stamp.id === open && <li className="col-span-full">{note}</li>}
+          </Fragment>
         ))}
       </ul>
-      {explained && (
-        <p role="note" className="rounded-lg bg-neutral-100 px-3 py-2 text-sm dark:bg-neutral-800">
-          <span className="font-semibold">{explained.title}:</span>{' '}
-          {stampStory(explained, data.progress[explained.kind])}
-        </p>
-      )}
+      {!wrap && note}
     </div>
+  )
+}
+
+/** What a stamp is for, and links to the workouts that earned it (the first and the latest). */
+function StampNote({ stamp, data, from }: { stamp: Stamp; data: PassportData; from?: string }) {
+  const first = stamp.earnedBy
+  const latest = stamp.againBy !== first ? stamp.againBy : null
+  const links = [
+    first && { id: first, label: latest ? 'First workout →' : 'Open workout →' },
+    latest && { id: latest, label: 'Latest →' },
+  ].filter((l): l is { id: string; label: string } => !!l && l.id !== from)
+  return (
+    <p role="note" className="rounded-lg bg-neutral-100 px-3 py-2 text-sm dark:bg-neutral-800">
+      <span className="font-semibold">{stamp.title}:</span>{' '}
+      {stampStory(stamp, data.progress[stamp.kind])}
+      {links.map(({ id, label }) => (
+        <Fragment key={id}>
+          {' '}
+          <Link to={`/history/${id}`} className="font-medium whitespace-nowrap underline">
+            {label}
+          </Link>
+        </Fragment>
+      ))}
+    </p>
+  )
+}
+
+/** The stamps a workout earned, for its page in History. */
+export function WorkoutStamps({ workoutId }: { workoutId: string }) {
+  const data = usePassport()
+  const [open, setOpen] = useState<string | null>(null)
+  const stamps = data?.stamps.filter(
+    (s) => s.earnedBy === workoutId || s.allBy?.includes(workoutId),
+  )
+  if (!data || !stamps?.length) return null
+  return (
+    <section aria-label="Stamps earned" className="card flex flex-col gap-2 p-3">
+      <h2 className="font-semibold">Stamps earned</h2>
+      <StampList
+        stamps={stamps}
+        data={data}
+        open={open}
+        onOpen={(id) => setOpen(open === id ? null : id)}
+        wrap
+        from={workoutId}
+      />
+    </section>
   )
 }
 

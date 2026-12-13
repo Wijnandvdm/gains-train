@@ -3,7 +3,7 @@
  * history counts, and nothing is stored). Each stamp knows when you earned it and with which
  * workout, so finishing a workout can announce the stamps it earned.
  */
-import { localDateString, parseLocalDate, plural } from '../lib/format'
+import { formatShortDay, localDateString, parseLocalDate, plural } from '../lib/format'
 import { detectPRs } from '../workout/prs'
 import type { WeightCount } from './weightModes'
 import { gainsLine, type LineWeek, MAX_TICKETS, nextMonday, weekOf } from './line'
@@ -47,6 +47,8 @@ export type Stamp = {
   times?: number
   /** And the workout that earned it most recently (to announce it again). */
   againBy?: string | null
+  /** Every workout that earned it, oldest first (for History). */
+  allBy?: string[]
   /** The day you earned it; null while you're still working towards it. */
   earnedOn: string | null
   /** The workout that earned it. */
@@ -131,7 +133,7 @@ const EXPRESS_DAYS = [3, 5, 7]
 /** What the Train yard stamps look at: an exercise's equipment and name. */
 type GearInfo = { equipment: string | null; name: string }
 
-/** Train yard: workouts with this kind of equipment, stamped again every GEAR_EVERY. */
+/** Train yard: workouts with this kind of equipment, stamped once at GEAR_EVERY. */
 const GEAR: {
   id: string
   title: string
@@ -580,6 +582,7 @@ export function passport(
       earnedBy: counted[0]?.workoutId ?? null,
       times: counted.length,
       againBy: counted.at(-1)?.workoutId ?? null,
+      allBy: counted.flatMap((m) => (m.workoutId ? [m.workoutId] : [])),
       repeatable: !looks.once,
     }
   }
@@ -714,7 +717,9 @@ export function passport(
       'holiday',
       'birthday',
       'Gym birthday',
-      'A workout on the date you started with the app (your very first ride), a year or more later. Not your own birthday: the day your gains train first left the station.',
+      first
+        ? `A workout on ${formatShortDay(first)}, the date of your very first ride (in ${yearOf(first)}), a year or more later. Not your own birthday: the day your gains train first left the station.`
+        : 'A workout on the date you started with the app (your very first ride), a year or more later. Not your own birthday: the day your gains train first left the station.',
       birthdays,
       { badge: 'Gym', unit: 'birthday' },
     ),
@@ -853,7 +858,7 @@ export function passport(
     bigThree,
   )
 
-  // Train yard: every GEAR_EVERY-th workout with that kind of equipment
+  // Train yard: the GEAR_EVERY-th workout with that kind of equipment (each once)
   const usedPerGear = GEAR.map((g) =>
     workoutsWith((s) => {
       const exercise = extras.exercises?.get(s.exercise_id)
@@ -867,9 +872,9 @@ export function passport(
         'gear',
         g.id,
         g.title,
-        `${GEAR_EVERY} workouts ${g.rule}. Every ${GEAR_EVERY} more counts again.`,
+        `${GEAR_EVERY} workouts ${g.rule}.`,
         used.filter((_, i) => (i + 1) % GEAR_EVERY === 0),
-        { badge: g.badge, unit: `${GEAR_EVERY} rides`, goal: GEAR_EVERY },
+        { badge: g.badge, unit: `${GEAR_EVERY} rides`, goal: GEAR_EVERY, once: true },
       ),
       soFar: used.length,
     }
@@ -900,7 +905,7 @@ export function passport(
       'Network newbie',
       'Every kind in the Train yard (barbell, dumbbells, cable, Smith machine and kettlebell) in one calendar month.',
       navigator((day) => day.slice(0, 7)),
-      { badge: 'All 5', unit: 'month' },
+      { badge: 'All 5', unit: 'month', once: true },
     ),
     again(
       'gear',
@@ -908,7 +913,7 @@ export function passport(
       'Network navigator',
       'Every kind in the Train yard (barbell, dumbbells, cable, Smith machine and kettlebell) in one week.',
       navigator(weekOf),
-      { badge: 'All 5', unit: 'week' },
+      { badge: 'All 5', unit: 'week', once: true },
     ),
   ]
 

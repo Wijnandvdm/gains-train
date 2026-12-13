@@ -15,11 +15,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - New exercises: Machine Lat Pullover, Iso-Lateral DY Row (both arms and single arm; its page
   tells the Dorian Yates story) and Ring Tricep Extension.
 - A few exercises tell where their name comes from on their page: the DY row and JM Press.
+- A workout in History shows the stamps it earned, and a stamp's explanation links to the
+  workout that earned it.
+- The Gym birthday stamp says which date your birthday is.
 
 ### Changed
 
 - Settings: the weekly goal card comes first as "Weekly goal", with the Gains Line explained
   under it.
+- The Train yard stamps are earned once, no longer again every 10 workouts.
+- With all stamps shown, a stamp's explanation opens right under its own row, not under the
+  whole group.
 
 ### Fixed
 

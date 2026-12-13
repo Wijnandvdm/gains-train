@@ -465,6 +465,10 @@ describe('the stamps you can earn again', () => {
       'holiday-birthday 2026-01-01 ny ×1 (last ny)',
     ])
     expect(p.progress.holiday).toBe(6)
+    // The birthday says which date it is.
+    expect(p.stamps.find((s) => s.id === 'holiday-birthday')!.detail).toMatch(
+      /^A workout on 1 Jan, the date of your very first ride \(in 2025\)/,
+    )
   })
 
   it('stamps breaking through a plateau, not a PR after a break', () => {
@@ -552,7 +556,7 @@ describe('the stamps you can earn again', () => {
   })
 
   it('stamps every 10 workouts with a kind of equipment', () => {
-    const days = Array.from({ length: 12 }, (_, i) => `2026-09-${String(i + 1).padStart(2, '0')}`)
+    const days = Array.from({ length: 20 }, (_, i) => `2026-09-${String(i + 1).padStart(2, '0')}`)
     const p = passport(
       [
         ...days.map((d, i) => ride(`cable-${i + 1}`, d, [[50, 10]])), // Rows: a cable exercise
@@ -570,9 +574,10 @@ describe('the stamps you can earn again', () => {
         ]),
       },
     )
+    // Once: the 20th cable workout doesn't stamp it again.
     expect(counted(p, 'gear')).toEqual(['gear-cable 2026-09-10 cable-10 ×1 (last cable-10)'])
     const stamp = (id: string) => p.stamps.find((s) => s.id === id)!
-    expect(stamp('gear-cable').soFar).toBe(12)
+    expect(stamp('gear-cable')).toMatchObject({ soFar: 20, repeatable: false })
     expect(stamp('gear-dumbbell')).toMatchObject({ earnedOn: null, soFar: 3, goal: 10 })
     expect(stamp('gear-smith')).toMatchObject({ title: 'Fixed track', soFar: 1 })
     expect(stamp('gear-kettlebell').detail).toMatch(/caboose is the little car at the very end/)
