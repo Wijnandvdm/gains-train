@@ -23,6 +23,8 @@ export type ExerciseSummary = {
   primary_muscles: string[]
   secondary_muscles: string[]
   image_urls: string[]
+  /** A word about where it comes from, for the few that need one. */
+  description?: string
 }
 
 export type ExerciseFilters = { muscles: string[]; equipment: string[] }
@@ -30,6 +32,9 @@ export type ExerciseFilters = { muscles: string[]; equipment: string[] }
 // --- Workouts -----------------------------------------------------------------------------
 
 type WorkoutStatus = 'in_progress' | 'completed'
+
+/** Left or right, for exercises done one side at a time (data/sides.ts). */
+export type Side = 'L' | 'R'
 
 export type WorkoutSet = {
   id: string
@@ -40,6 +45,8 @@ export type WorkoutSet = {
   is_warmup: boolean
   notes: string | null
   completed_at: string | null
+  /** The side, when the exercise logs each side as its own set; absent: both sides at once. */
+  side?: Side
 }
 
 export type StoredWorkoutExercise = {

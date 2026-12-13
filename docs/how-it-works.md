@@ -16,12 +16,13 @@ flowchart TB
     FED["free-exercise-db<br/>instructions, muscles"] --> BX
     MAP["scripts/exercise-map.json<br/>which is which"] --> BX
     EXTRA["scripts/exercise-extra.json<br/>148 undrawn exercises"] --> BX
-    OWN["scripts/exercise-own.json<br/>2 of our own, undrawn"] --> BX
+    OWN["scripts/exercise-own.json<br/>6 of our own, undrawn"] --> BX
+    DESC["scripts/exercise-descriptions.json<br/>where a name comes from"] --> BX
     BX --> LIB["public/exercises/<br/>exercises.json + drawings"]
     SRC["frontend/src<br/>React app"] --> VITE["npm run build"]
     LIB --> VITE
     VITE --> DIST["dist/<br/>static files"]
-    DIST --> APK["scripts/android.sh<br/>Android app (APK)"]
+    DIST --> APK["scripts/build-app.sh<br/>Android app (AAB, APK)"]
   end
 
   subgraph phone["On your phone"]

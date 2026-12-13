@@ -5,6 +5,7 @@ import { fitFontSize } from '../../lib/fitText'
 import type { SetRecord, WorkoutSet } from '../../data/types'
 import { type NextSet, weightStep } from '../../workout/plan'
 import { useWeightChoice, weightUnit } from '../../data/weightModes'
+import { SIDE_NAMES } from '../../data/sides'
 import { ExerciseThumb } from '../ExerciseImage'
 import { MachineSettings } from '../MachineSettings'
 import { useExerciseStats } from '../../stats'
@@ -43,6 +44,7 @@ export function FocusCard({
   onExerciseNote,
 }: Props) {
   const { exercise } = next.item
+  const { side } = next
   const [weight, setWeight] = useState(toText(next.prefill.weight))
   const [reps, setReps] = useState(toText(next.prefill.reps))
   const step = weightStep(exercise)
@@ -96,18 +98,23 @@ export function FocusCard({
         </div>
         {/* The set number, with the 💬 and ⚙ under it: the name gets the rest of the width. */}
         <div className="flex shrink-0 flex-col items-center gap-1">
+          {/* One side at a time: the set on this side, and which side ("2/3 Left"). */}
           <div
-            aria-label={`Set ${next.setNumber} of ${next.plannedSets}`}
+            aria-label={
+              side
+                ? `Set ${side.number} of ${side.of}, ${SIDE_NAMES[side.side].toLowerCase()}`
+                : `Set ${next.setNumber} of ${next.plannedSets}`
+            }
             className="flex shrink-0 flex-col items-center rounded-xl bg-train-600 px-3 py-1 text-white"
           >
             <span aria-hidden="true" className="text-2xl leading-tight font-bold tabular-nums">
-              {next.setNumber}/{next.plannedSets}
+              {side ? `${side.number}/${side.of}` : `${next.setNumber}/${next.plannedSets}`}
             </span>
             <span
               aria-hidden="true"
               className="text-[10px] font-semibold tracking-widest uppercase"
             >
-              Set
+              {side ? SIDE_NAMES[side.side] : 'Set'}
             </span>
           </div>
           <div className="flex items-center">

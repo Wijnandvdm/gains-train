@@ -74,9 +74,36 @@ describe('the passport', () => {
 
     // Stamps you can earn again say so; one you earn once doesn't.
     await user.click(within(passport).getByRole('button', { name: /^7 days in a row/ }))
-    expect(within(passport).getByRole('note')).toHaveTextContent(/↻ Repeatable$/)
+    expect(within(passport).getByRole('note')).toHaveTextContent(/↻ Repeatable/)
+    // And it leads to the workout that earned it: the 7th day in a row.
+    expect(within(passport).getByRole('link', { name: 'Open workout →' })).toHaveAttribute(
+      'href',
+      '/history/r6',
+    )
     await user.click(within(passport).getByRole('button', { name: /^Ticket to ride/ }))
     expect(within(passport).getByRole('note')).not.toHaveTextContent('Repeatable')
+  })
+
+  it('shows the stamps a workout earned in History', async () => {
+    const rides = Array.from({ length: 10 }, (_, i) =>
+      workout({ id: `r${i}`, performed_on: `2026-08-${String(10 + i).padStart(2, '0')}` }, [
+        [ROW.id, [set(`s${i}`, `we${i}`, 1, 100, 10)]],
+      ]),
+    )
+    await seedDevice({ workouts: rides })
+    const user = userEvent.setup()
+    renderApp('/history/r9')
+
+    const stamps = await screen.findByRole('region', { name: 'Stamps earned' })
+    expect(
+      within(stamps).getByRole('img', {
+        name: `Regular commuter (10 finished workouts), earned ${formatShortDay('2026-08-19')}`,
+      }),
+    ).toBeVisible()
+    // Its explanation doesn't link to the page you're on.
+    await user.click(within(stamps).getByRole('button', { name: /^Regular commuter/ }))
+    expect(within(stamps).getByRole('note')).toHaveTextContent('10 finished workouts.')
+    expect(within(stamps).queryByRole('link')).toBeNull()
   })
 
   it('announces a new stamp when you finish a workout', async () => {

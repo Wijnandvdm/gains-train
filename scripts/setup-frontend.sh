@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Everything the app needs before it can run or be built. Used by scripts/dev.sh and
-# scripts/android.sh; each step does nothing when it's already done.
+# Everything the app needs before it can run or be built. Used by scripts/run-dev-server.sh
+# and scripts/build-app.sh; each step does nothing when it's already done.
 #
 #   1. Node 22     via nvm (frontend/.nvmrc); installed with nvm if missing.
 #   2. Packages    npm install in frontend/, when package-lock.json changed or on first run.

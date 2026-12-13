@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { WorkoutSet } from '../data/types'
 import { exercise } from '../test/utils'
 import { nextSet, type PlannedExercise, plannedSetCount } from './plan'
+import { matchPrevious, setLabels } from './sets'
 
 const s = (
   weight: number | null,
@@ -128,5 +129,79 @@ describe('nextSet', () => {
   it('has nothing to prefill the first time ever', () => {
     expect(nextSet([item()], new Set())!.prefill).toEqual({ weight: null, reps: null })
     expect(plannedSetCount(item())).toBe(3)
+  })
+})
+
+describe('one side at a time', () => {
+  const side = (set: WorkoutSet, s: 'L' | 'R'): WorkoutSet => ({ ...set, side: s })
+
+  it('does every planned set on both sides, alternating from the side you chose', () => {
+    const rows = item({ routineSets: 3, sides: 'RL' })
+    expect(plannedSetCount(rows)).toBe(6)
+    expect(nextSet([rows], new Set())!.side).toEqual({ side: 'R', number: 1, of: 3 })
+    const after = nextSet([{ ...rows, sets: [side(s(20, 10), 'R')] }], new Set())!
+    expect(after.side).toEqual({ side: 'L', number: 1, of: 3 })
+    expect(after.setNumber).toBe(2)
+  })
+
+  it('or all of one side first', () => {
+    const rows = item({ routineSets: 2, sides: 'LLRR' })
+    const done = [side(s(20, 10), 'L'), side(s(20, 9), 'L')]
+    expect(nextSet([{ ...rows, sets: done }], new Set())!.side).toEqual({
+      side: 'R',
+      number: 1,
+      of: 2,
+    })
+  })
+
+  it("is prefilled from the same side's set last time", () => {
+    const lastTime = [
+      side(s(20, 12), 'L'),
+      side(s(22, 10), 'R'),
+      side(s(20, 11), 'L'),
+      side(s(22, 9), 'R'),
+    ]
+    // Last time had 2 sets on each side: that's the plan, not 4.
+    const rows = item({ sides: 'LR', lastTime })
+    expect(plannedSetCount(rows)).toBe(4)
+    const second = nextSet([{ ...rows, sets: [side(s(20, 12), 'L')] }], new Set())!
+    expect(second.side?.side).toBe('R')
+    expect(second.prefill).toEqual({ weight: 22, reps: 10 })
+  })
+
+  it("counts last time's sets for both sides when they weren't split yet", () => {
+    const rows = item({ sides: 'LR', lastTime: LAST_ROWS })
+    expect(plannedSetCount(rows)).toBe(6)
+    const right = nextSet([{ ...rows, sets: [side(s(80, 12), 'L')] }], new Set())!
+    expect(right.prefill).toEqual({ weight: 80, reps: 12 }) // set 1 of last time, right side
+  })
+
+  it('stays one set for both sides without a choice', () => {
+    const rows = item({ routineSets: 3 })
+    expect(plannedSetCount(rows)).toBe(3)
+    expect(nextSet([rows], new Set())!.side).toBeUndefined()
+  })
+})
+
+describe('set labels and last time, per side', () => {
+  const at = (side?: 'L' | 'R', warmup = false): WorkoutSet => ({
+    ...s(20, 10, { warmup }),
+    ...(side && { side }),
+  })
+
+  it('numbers each side on its own', () => {
+    expect(setLabels([at(undefined, true), at('L'), at('R'), at('L'), at('R')])).toEqual([
+      'W',
+      '1L',
+      '1R',
+      '2L',
+      '2R',
+    ])
+  })
+
+  it("pairs a side's set with last time's on that side", () => {
+    const last = [at('L'), at('R'), at('L')]
+    const today = [at('R'), at('L'), at('L')]
+    expect(matchPrevious(today, last)).toEqual([last[1], last[0], last[2]])
   })
 })

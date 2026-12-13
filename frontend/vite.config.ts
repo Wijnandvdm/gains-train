@@ -13,7 +13,7 @@ export default defineConfig({
     // still runs in its own isolated VM context.
     pool: 'vmThreads',
     setupFiles: ['./src/test/setup.ts'],
-    // Must exceed Testing Library's asyncUtilTimeout (5s, see src/test/setup.ts).
-    testTimeout: 15_000,
+    // Must exceed Testing Library's asyncUtilTimeout (10s, see src/test/setup.ts).
+    testTimeout: 30_000,
   },
 })

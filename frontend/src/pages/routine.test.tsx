@@ -181,4 +181,36 @@ describe('first open', () => {
       { id: expect.any(String), name: 'Push', exercises: [{ exercise_id: ROW.id, sets: 4 }] },
     ])
   })
+
+  it('offers the number of days in your routine as your weekly goal', async () => {
+    await seedDevice()
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const user = userEvent.setup()
+    renderApp('/routine')
+
+    await screen.findByRole('heading', { name: 'Your routine' })
+    await user.click(screen.getByRole('button', { name: '+ Add day' }))
+    await user.click(screen.getByRole('button', { name: 'Save routine' }))
+
+    expect(confirm).toHaveBeenCalledWith(
+      'Your routine has 2 days. Make your weekly goal 2 workouts a week too?',
+    )
+    await waitFor(async () => expect((await getSettings()).weekly_target).toBe(2))
+  })
+
+  it('sets the weekly goal from the routine, without asking', async () => {
+    await seedDevice({ routine: DAY2_ROUTINE })
+    const confirm = vi.spyOn(window, 'confirm')
+    const user = userEvent.setup()
+    renderApp('/routine')
+
+    const goal = await screen.findByLabelText('Weekly goal (workouts per week)')
+    expect(goal).toHaveValue('3')
+    await user.selectOptions(goal, '5')
+    await user.click(screen.getByRole('button', { name: 'Save routine' }))
+
+    await screen.findByText('Next stop')
+    expect((await getSettings()).weekly_target).toBe(5)
+    expect(confirm).not.toHaveBeenCalled()
+  })
 })

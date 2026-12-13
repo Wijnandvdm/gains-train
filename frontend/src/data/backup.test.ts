@@ -52,7 +52,19 @@ async function someData() {
     notes: null,
     completed_at: null,
   })
-  await addExercise(id, 'custom-1') // no sets yet
+  const split = await addExercise(id, 'custom-1')
+  // One side at a time: a set on the left.
+  await saveSet(id, {
+    id: 's3',
+    workout_exercise_id: split,
+    position: 1,
+    weight_kg: 20,
+    reps: 8,
+    is_warmup: false,
+    notes: null,
+    completed_at: '2026-09-25T18:30:00Z',
+    side: 'L',
+  })
   await finishWorkout(id, '2026-09-25T19:00:00Z')
   await db.customExercises.add({
     ...libraryExercise('custom-1', 'Bulgarian Split Squat', {
@@ -65,6 +77,7 @@ async function someData() {
   await db.restPrefs.add({ exercise_id: 'Hack_Squat', rest_seconds: 195 })
   await db.dumbbellModes.add({ exercise_id: 'Hack_Squat', mode: 'total' })
   await db.dumbbellModes.add({ exercise_id: 'Barbell_Full_Squat', mode: 'side', bar_kg: 15 })
+  await db.sideOrders.add({ exercise_id: 'custom-1', order: 'RRLL' })
   await db.machineSettings.add({
     exercise_id: 'Hack_Squat',
     settings: [
@@ -92,6 +105,7 @@ const everything = async () => ({
   rest: await db.restPrefs.toArray(),
   machine: await db.machineSettings.toArray(),
   dumbbells: await db.dumbbellModes.toArray(),
+  sides: await db.sideOrders.toArray(),
   routine: await getStoredRoutine(),
   settings: { ...(await getSettings()), last_backup_at: null, backup_reminded_at: null },
 })
@@ -121,6 +135,7 @@ describe('backups', () => {
       'rest-times.csv',
       'routine.csv',
       'settings.csv',
+      'sides.csv',
       'workouts.csv',
     ])
     // Starts with the byte-order mark Excel needs to read UTF-8.
@@ -128,8 +143,8 @@ describe('backups', () => {
     const workouts = strFromU8(files['workouts.csv']!)
       .replace(/^\uFEFF/, '')
       .split('\r\n')
-    expect(workouts[0]).toMatch(/^date,workout,exercise,set,weight_kg,reps,warm_up,/)
-    expect(workouts[1]).toMatch(/^2026-09-25,"Day1 · Legs, ""heavy""",Hack Squat,1,62.5,8,no,/)
+    expect(workouts[0]).toMatch(/^date,workout,exercise,set,weight_kg,reps,side,warm_up,/)
+    expect(workouts[1]).toMatch(/^2026-09-25,"Day1 · Legs, ""heavy""",Hack Squat,1,62.5,8,,no,/)
   })
 
   it('still imports backups from before machine settings', async () => {

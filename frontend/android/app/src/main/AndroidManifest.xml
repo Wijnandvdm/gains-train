@@ -31,6 +31,6 @@
     </application>
 
     <!-- No permissions at all, so no internet access: everything, the exercise drawings too, is
-         inside the app, and your data never leaves the phone. scripts/android.sh checks the
+         inside the app, and your data never leaves the phone. scripts/build-app.sh checks the
          built app for this. -->
 </manifest>

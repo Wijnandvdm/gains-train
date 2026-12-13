@@ -6,6 +6,7 @@ import { NoteIconButton, NoteSheet } from '../components/workout/SetNote'
 import { DAY, dayAndExercise, EXERCISE, type NoteTarget } from '../workout/noteTargets'
 import { ExerciseThumb } from '../components/ExerciseImage'
 import { PrBadge } from '../components/workout/PrBadge'
+import { WorkoutStamps } from '../components/Passport'
 import { BackIcon } from '../components/icons'
 import { Spinner } from '../components/Spinner'
 import {
@@ -136,6 +137,8 @@ function Workout({ workout }: { workout: WorkoutDetail }) {
               </section>
             )
           })}
+
+          {workout.status === 'completed' && <WorkoutStamps workoutId={workout.id} />}
 
           <button
             type="button"

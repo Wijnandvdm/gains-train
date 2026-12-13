@@ -14,6 +14,7 @@ import { Spinner } from '../components/Spinner'
 import { cheer, firebox, WORKOUT } from '../copy'
 import { formatDay, plural } from '../lib/format'
 import { newSet } from '../data/workouts'
+import { useSideOrders } from '../data/sides'
 import { useRoutine } from '../routine'
 import {
   useActiveWorkout,
@@ -137,7 +138,7 @@ const exerciseNoteNow = (written: { id: string; note: string } | null, exerciseI
   written?.id === exerciseId ? written.note : null
 
 const focusKey = (next: NextSet) =>
-  `${next.item.key}-${next.setNumber}-${next.prefill.weight}-${next.prefill.reps}`
+  `${next.item.key}-${next.setNumber}${next.side?.side ?? ''}-${next.prefill.weight}-${next.prefill.reps}`
 
 // --- Up next (routine) --------------------------------------------------------------------
 
@@ -179,6 +180,7 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
     : keyed
   const day: RoutineDay = { ...routineDay, exercises: today.map((e) => e.re) }
   const lastTimes = useLastTimes(day.exercises.map((re) => re.exercise.id))
+  const sideOrders = useSideOrders()
 
   function move(key: string, toIndex: number) {
     const from = today.findIndex((e) => e.key === key)
@@ -230,6 +232,7 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
     sets: [],
     lastTime: lastTimes.get(re.exercise.id)?.sets ?? [],
     lastNote: lastTimes.get(re.exercise.id)?.notes,
+    sides: sideOrders?.get(re.exercise.id),
   }))
   const next = nextSet(plan, new Set())
 
@@ -271,10 +274,14 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
             if (changedWeight(next, values.weight_kg)) {
               handOverChange(next.item.exercise.id, values.weight_kg)
             }
-            actions.startDay(day, values, {
-              day: notes.day,
-              exercise: exerciseNoteNow(notes.exercise, next.item.exercise.id),
-            })
+            actions.startDay(
+              day,
+              { ...values, ...(next.side && { side: next.side.side }) },
+              {
+                day: notes.day,
+                exercise: exerciseNoteNow(notes.exercise, next.item.exercise.id),
+              },
+            )
             // Picked up by the workout screen that replaces this one.
             restTimer.startFor(day.exercises[0]!.exercise)
           }}
@@ -336,14 +343,14 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
         />
       )}
 
-      <p className="flex gap-4 text-sm">
-        <Link to="/routine" className="text-neutral-500 underline">
-          Edit routine
-        </Link>
-        <button type="button" onClick={onOther} className="text-neutral-500 underline">
-          Other workout
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={onOther} className="btn">
+          <span aria-hidden="true">⇄</span> Other workout
         </button>
-      </p>
+        <Link to="/routine" className="btn">
+          <span aria-hidden="true">✎</span> Edit routine
+        </Link>
+      </div>
     </>
   )
 }
@@ -450,6 +457,7 @@ function ActiveWorkout({
   const [kept, keep] = useKeptWeights(workout.id)
   const minutes = useElapsedMinutes(workout.started_at)
   const lastTimes = useLastTimes(workout.exercises.map((we) => we.exercise.id))
+  const sideOrders = useSideOrders()
 
   const routineDay = routine?.days.find((d) => d.id === workout.routine_day_id)
   const plan: PlannedExercise[] = workout.exercises.map((we) => ({
@@ -460,6 +468,7 @@ function ActiveWorkout({
     sets: we.sets,
     lastTime: lastTimes.get(we.exercise.id)?.sets ?? [],
     lastNote: lastTimes.get(we.exercise.id)?.notes,
+    sides: sideOrders?.get(we.exercise.id),
   }))
   const next = nextSet(plan, skipped, kept)
 
@@ -545,14 +554,16 @@ function ActiveWorkout({
       void weightChanged(target.item.key, values.weight_kg, doneSets + 1)
     }
     const completed_at = new Date().toISOString()
+    const side = target.side && { side: target.side.side }
     const sets = target.item.sets
     actions.saveSet(
       workout.id,
       target.openSet
-        ? { ...target.openSet, ...values, completed_at }
+        ? { ...target.openSet, ...values, completed_at, ...side }
         : newSet(target.item.workoutExerciseId!, Math.max(0, ...sets.map((s) => s.position)) + 1, {
             ...values,
             completed_at,
+            ...side,
           }),
     )
     restTimer.startFor(target.item.exercise)

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatDay,
   formatDuration,
   formatE1rm,
   formatNumber,
+  formatShortDay,
   formatTimeOfDay,
   formatVolume,
   formatWeight,
@@ -55,5 +57,15 @@ describe('workout times', () => {
 
   it('gives the time of day on the phone clock', () => {
     expect(formatTimeOfDay(new Date(2026, 8, 15, 8, 5).toISOString())).toBe('08:05')
+  })
+})
+
+describe('dates', () => {
+  // English like the rest of the app, whatever the phone's language: a Dutch phone said "za".
+  it('are English, day before month', () => {
+    const now = new Date(2026, 11, 13)
+    expect(formatDay('2026-09-12', now)).toBe('Sat 12 Sept')
+    expect(formatDay('2025-09-12', now)).toBe('Fri, 12 Sept 2025')
+    expect(formatShortDay('2026-09-12')).toBe('12 Sept')
   })
 })

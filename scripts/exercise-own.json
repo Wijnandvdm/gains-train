@@ -33,5 +33,73 @@
       "Squeeze at the top, then lower slowly until your arm is straight and your biceps is stretched.",
       "Do all your reps, then switch arms."
     ]
+  },
+  {
+    "id": "machine-lat-pullover",
+    "name": "Machine Lat Pullover",
+    "force": "pull",
+    "level": "beginner",
+    "mechanic": "isolation",
+    "equipment": "machine",
+    "category": "strength",
+    "primaryMuscles": ["lats"],
+    "secondaryMuscles": ["chest", "triceps"],
+    "instructions": [
+      "Set the seat so your shoulders line up with the machine's pivot, and fasten the belt if there is one.",
+      "Put your elbows or forearms against the pads, or take the bar overhead with your arms almost straight.",
+      "Pull the pads or bar down in an arc until it reaches your stomach, driving with your elbows, not your hands.",
+      "Squeeze your lats at the bottom, then let it travel back up slowly until your lats are stretched."
+    ]
+  },
+  {
+    "id": "iso-lateral-dorian-yates-row",
+    "name": "Iso-Lateral DY Row",
+    "force": "pull",
+    "level": "beginner",
+    "mechanic": "compound",
+    "equipment": "machine",
+    "category": "strength",
+    "primaryMuscles": ["lats"],
+    "secondaryMuscles": ["middle back", "biceps"],
+    "instructions": [
+      "Load the same weight on both arms of the machine. Sit with your chest against the pad and your feet planted.",
+      "Take both handles with an underhand grip, arms straight and shoulders stretched forward.",
+      "Row both handles back toward your hips, keeping your elbows close to your sides.",
+      "Squeeze your back at the end, then let the handles go forward slowly until your arms are straight."
+    ]
+  },
+  {
+    "id": "single-arm-iso-lateral-dorian-yates-row",
+    "name": "Single-Arm Iso-Lateral DY Row",
+    "force": "pull",
+    "level": "beginner",
+    "mechanic": "compound",
+    "equipment": "machine",
+    "category": "strength",
+    "primaryMuscles": ["lats"],
+    "secondaryMuscles": ["middle back", "biceps"],
+    "instructions": [
+      "Sit with your chest against the pad and your feet planted. Take one handle with an underhand grip, arm straight.",
+      "Row the handle back toward your hip, keeping your elbow close to your side.",
+      "Squeeze your back at the end, then let the handle go forward slowly until your arm is straight and your lat is stretched.",
+      "Do all your reps, then switch arms."
+    ]
+  },
+  {
+    "id": "ring-triceps-extension",
+    "name": "Ring Tricep Extension",
+    "force": "push",
+    "level": "intermediate",
+    "mechanic": "isolation",
+    "equipment": "other",
+    "category": "strength",
+    "primaryMuscles": ["triceps"],
+    "secondaryMuscles": ["abdominals"],
+    "instructions": [
+      "Hang the rings about hip height. Hold one in each hand, arms straight in front of you, and lean forward into a plank with your body straight.",
+      "Bend only your elbows, letting your hands go up and past your forehead as your body lowers toward the rings.",
+      "Press back with your triceps until your arms are straight again, keeping your hips in line.",
+      "Make it easier by standing more upright, harder by walking your feet back."
+    ]
   }
 ]

@@ -82,9 +82,12 @@ export async function deleteCustomExercise(id: string): Promise<void> {
         : 'It’s in your routine: take it out there first.',
     )
   }
-  await db.transaction('rw', db.customExercises, db.restPrefs, db.machineSettings, async () => {
+  const tables = [db.customExercises, db.restPrefs, db.machineSettings, db.sideOrders]
+  await db.transaction('rw', tables, async () => {
     await db.customExercises.delete(id)
-    await db.restPrefs.delete(id) // its rest time and machine settings, if you set any
+    // Its rest time, machine settings and order of the sides, if you set any.
+    await db.restPrefs.delete(id)
     await db.machineSettings.delete(id)
+    await db.sideOrders.delete(id)
   })
 }

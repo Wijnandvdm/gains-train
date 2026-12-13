@@ -18,6 +18,7 @@ type RawExercise = {
   primaryMuscles: string[]
   secondaryMuscles: string[]
   images: string[]
+  description?: string
 }
 
 export function fromRaw(raw: RawExercise): ExerciseSummary {
@@ -36,6 +37,7 @@ export function fromRaw(raw: RawExercise): ExerciseSummary {
     // A muscle listed as both counts as primary only.
     secondary_muscles: muscles(raw.secondaryMuscles.filter((m) => !primary.includes(m))),
     image_urls: raw.images.map((path) => `${BASE}/${path}`),
+    ...(raw.description && { description: raw.description }),
   }
 }
 

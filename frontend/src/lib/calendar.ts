@@ -1,5 +1,5 @@
 /** Month grids for the calendar. Months are "YYYY-MM", days "YYYY-MM-DD" (local dates). */
-import { localDateString } from './format'
+import { DATE_LOCALE, localDateString } from './format'
 
 export type Month = string
 
@@ -47,7 +47,7 @@ export function monthGrid(month: Month): (string | null)[][] {
   return Array.from({ length: cells.length / 7 }, (_, w) => cells.slice(w * 7, w * 7 + 7))
 }
 
-const monthFormat = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
+const monthFormat = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'long', year: 'numeric' })
 
 export function monthLabel(month: Month): string {
   const [y, m] = parts(month)
@@ -56,8 +56,8 @@ export function monthLabel(month: Month): string {
 
 /** Narrow weekday names, Monday first ("M T W T F S S" in English). */
 export function weekdayLabels(): { short: string; long: string }[] {
-  const short = new Intl.DateTimeFormat(undefined, { weekday: 'narrow' })
-  const long = new Intl.DateTimeFormat(undefined, { weekday: 'long' })
+  const short = new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'narrow' })
+  const long = new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'long' })
   return Array.from({ length: 7 }, (_, i) => {
     const day = new Date(2024, 0, 1 + i) // 1 Jan 2024 was a Monday
     return { short: short.format(day), long: long.format(day) }

@@ -6,8 +6,11 @@ import { Spinner } from '../components/Spinner'
 import { ExercisePicker } from '../components/workout/ExercisePicker'
 import { MachineSettings } from '../components/MachineSettings'
 import { useAction } from '../lib/useAction'
+import { plural } from '../lib/format'
 import { uuid } from '../lib/uuid'
 import { deleteRoutine, saveRoutine, useRoutine } from '../routine'
+import { WEEKLY_TARGETS } from '../data/line'
+import { updateSettings, useSettings } from '../settings'
 import { DEFAULT_PLANNED_SETS } from '../workout/plan'
 import { ErrorMessage } from '../components/ErrorMessage'
 
@@ -33,15 +36,23 @@ function move<T>(items: T[], from: number, to: number): T[] {
 
 export function RoutinePage() {
   const { data: routine, isPending } = useRoutine()
-  if (isPending) return <Spinner />
-  return <RoutineEditor routine={routine ?? null} />
+  const settings = useSettings()
+  if (isPending || !settings) return <Spinner />
+  return <RoutineEditor routine={routine ?? null} weeklyTarget={settings.weekly_target} />
 }
 
-function RoutineEditor({ routine }: { routine: Routine | null }) {
+function RoutineEditor({
+  routine,
+  weeklyTarget,
+}: {
+  routine: Routine | null
+  weeklyTarget: number
+}) {
   const navigate = useNavigate()
   const save = useAction(saveRoutine)
   const [days, setDays] = useState<DraftDay[]>(() => toDraft(routine))
   const [pickingFor, setPickingFor] = useState<string | null>(null)
+  const [goal, setGoal] = useState(weeklyTarget)
 
   const updateDay = (key: string, update: (day: DraftDay) => DraftDay) =>
     setDays((all) => all.map((d) => (d.key === key ? update(d) : d)))
@@ -49,6 +60,21 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
   const valid = days.every((d) => d.name.trim())
 
   async function onSave() {
+    // A new routine, or a different number of days, and you didn't pick a goal here yourself:
+    // offer the routine's own rhythm as the weekly goal.
+    const daysChanged = days.length !== routine?.days.length
+    let target = goal
+    if (
+      daysChanged &&
+      goal === weeklyTarget &&
+      goal !== days.length &&
+      WEEKLY_TARGETS.includes(days.length) &&
+      window.confirm(
+        `Your routine has ${plural(days.length, 'day')}. Make your weekly goal ${plural(days.length, 'workout')} a week too?`,
+      )
+    )
+      target = days.length
+    if (target !== weeklyTarget) await updateSettings({ weekly_target: target })
     await save.run({
       days: days.map((d) => ({
         id: d.id,
@@ -74,12 +100,16 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
 
       {days.map((day, dayIndex) => (
         <section key={day.key} className="card flex flex-col gap-3 p-3" aria-label={day.name}>
-          <div className="flex items-center gap-2">
-            <input
+          <div className="flex items-start gap-2">
+            {/* Wraps instead of scrolling sideways, up to 3 lines; one line, so no Enter. */}
+            <textarea
               aria-label={`Day ${dayIndex + 1} name`}
               value={day.name}
-              onChange={(e) => updateDay(day.key, (d) => ({ ...d, name: e.target.value }))}
-              className="input flex-1 font-semibold"
+              rows={1}
+              onChange={(e) =>
+                updateDay(day.key, (d) => ({ ...d, name: e.target.value.replace(/\n/g, '') }))
+              }
+              className="input field-sizing-content max-h-[5.5rem] flex-1 resize-none leading-snug font-semibold"
               maxLength={200}
             />
             <IconButton
@@ -108,10 +138,31 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
               <li key={item.key} className="flex flex-col gap-1">
                 <div className="flex items-center gap-2">
                   <ExerciseThumb exercise={item.exercise} />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug font-medium">
                     {item.exercise.name}
                   </span>
-                  <label className="flex items-center gap-1 text-sm text-neutral-500">
+                  <IconButton
+                    label={`Move ${item.exercise.name} up`}
+                    onClick={() =>
+                      updateDay(day.key, (d) => ({ ...d, exercises: move(d.exercises, i, i - 1) }))
+                    }
+                  >
+                    ↑
+                  </IconButton>
+                  <IconButton
+                    label={`Remove ${item.exercise.name}`}
+                    onClick={() =>
+                      updateDay(day.key, (d) => ({
+                        ...d,
+                        exercises: d.exercises.filter((e) => e.key !== item.key),
+                      }))
+                    }
+                  >
+                    ×
+                  </IconButton>
+                </div>
+                <div className="flex flex-col gap-1 pl-18">
+                  <label className="flex items-center gap-1 self-start text-sm text-neutral-500">
                     <IconButton
                       label={`Fewer sets of ${item.exercise.name}`}
                       disabled={item.sets <= 1}
@@ -144,28 +195,7 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
                       +
                     </IconButton>
                   </label>
-                  <IconButton
-                    label={`Move ${item.exercise.name} up`}
-                    onClick={() =>
-                      updateDay(day.key, (d) => ({ ...d, exercises: move(d.exercises, i, i - 1) }))
-                    }
-                  >
-                    ↑
-                  </IconButton>
-                  <IconButton
-                    label={`Remove ${item.exercise.name}`}
-                    onClick={() =>
-                      updateDay(day.key, (d) => ({
-                        ...d,
-                        exercises: d.exercises.filter((e) => e.key !== item.key),
-                      }))
-                    }
-                  >
-                    ×
-                  </IconButton>
-                </div>
-                {/* The exercise's own, saved straight away (not with the routine). */}
-                <div className="pl-12">
+                  {/* The exercise's own, saved straight away (not with the routine). */}
                   <MachineSettings exerciseId={item.exercise.id} />
                 </div>
               </li>
@@ -190,6 +220,21 @@ function RoutineEditor({ routine }: { routine: Routine | null }) {
       >
         + Add day
       </button>
+
+      <label className="flex items-center justify-between gap-3 text-sm">
+        Weekly goal (workouts per week)
+        <select
+          value={goal}
+          onChange={(e) => setGoal(Number(e.target.value))}
+          className="input w-auto py-1 text-base"
+        >
+          {WEEKLY_TARGETS.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
 
       <ErrorMessage error={save.error} prefix="Couldn't save:" />
       <button
