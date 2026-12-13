@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Build the Android app with one command:   scripts/android.sh
-#   → frontend/android/app/build/outputs/apk/debug/gains-train.apk
-#
-# For Google Play:                           scripts/android.sh --release
+# Build the Android app with one command:   scripts/build-app.sh
 #   → frontend/android/app/build/outputs/bundle/release/gains-train-<version>.aab
 #   An app bundle signed with your upload key, to upload in the Play Console. Google re-signs
 #   it for phones (Play App Signing). Set up the key once, outside the repo:
@@ -15,10 +12,18 @@
 #   Back the key file and its password up somewhere safe (a password manager): every update
 #   has to be signed with it. Lost anyway? Google can reset it (Play Console → App integrity).
 #
+# An APK to install on your phone yourself:   scripts/build-app.sh --apk
+#   → frontend/android/app/build/outputs/apk/debug/gains-train.apk
+#
+# Builds come from main. On another branch it asks first: switch to main and build, build the
+# branch anyway (a "dirty" build, marked so in its copy's name), or stop. Main is pulled first,
+# for the version bumps the release workflow commits there.
+#
 # The same app as the web version, wrapped with Capacitor (capacitorjs.com). The APK has
 # everything inside (the exercise drawings too), so it works fully offline. The script checks
 # and sets up what it needs first; each step does nothing when it's already done.
 #
+#   0. Branch      main, up to date with GitHub, or your choice (see above).
 #   1-3.           Node 22, the packages and the exercise library: see scripts/setup-frontend.sh
 #   4. Java 21     needed by Gradle. Checked only: install it yourself when asked
 #                  (sudo apt install openjdk-21-jdk-headless).
@@ -30,7 +35,7 @@
 #   7. Keep a copy every build is also kept in ~/repos/apk_versions (or $APK_DIR), named after
 #                  when (APK) or which version (bundle) and from which commit it was built,
 #                  e.g. gains-train-2026-09-26-1432-8d49cd4.apk, gains-train-1.0.0-8d49cd4.aab
-#                  ("-dirty": uncommitted changes).
+#                  ("-dirty": uncommitted changes, or built from another branch than main).
 #
 # Install on your phone: copy the APK over USB ("File transfer") and open it there; allow
 # "Install unknown apps" for your file manager once. Installing a newer build over it keeps
@@ -48,9 +53,9 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 case "${1:-}" in
-  "") release=false ;;
-  --release) release=true ;;
-  *) echo "Usage: scripts/android.sh [--release]" >&2 && exit 1 ;;
+  "") release=true ;;
+  --apk) release=false ;;
+  *) echo "Usage: scripts/build-app.sh [--apk]" >&2 && exit 1 ;;
 esac
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 # The command-line tools version to install when there's no SDK yet (developer.android.com/studio).
@@ -61,6 +66,30 @@ fail() {
   printf '\033[1;31m✗ %s\033[0m\n' "$*" >&2
   exit 1
 }
+
+# 0. Branch: builds come from main; on another one, you choose.
+off_main=false
+branch="$(git rev-parse --abbrev-ref HEAD)"
+if [ "$branch" != main ]; then
+  [ -t 0 ] || fail "On branch $branch, not main: switch to main, or run this in a terminal to choose"
+  printf '\033[1;33m! You are on branch %s, not main.\033[0m\n' "$branch"
+  echo "  m  switch to main first, then build"
+  echo "  d  build $branch anyway (a \"dirty\" build)"
+  echo "  q  stop"
+  read -r -p "Your choice [m/d/q]: " choice
+  case "$choice" in
+    m | M)
+      git switch main || fail "Couldn't switch to main (changes that aren't committed in the way?)"
+      ;;
+    d | D) off_main=true ;;
+    *) exit 1 ;;
+  esac
+fi
+if ! $off_main; then
+  # The release workflow commits the version bump to main on GitHub: get it first
+  say "Getting the latest main"
+  git pull --ff-only || fail "Couldn't update main from GitHub (offline, or local commits on main?)"
+fi
 
 # 1-3. Node, packages, exercise library
 scripts/setup-frontend.sh
@@ -96,9 +125,9 @@ if $release; then
   gradle_props="$HOME/.gradle/gradle.properties"
   keystore="$(sed -nE 's/^gainsTrainKeystore=(.*)/\1/p' "$gradle_props" 2>/dev/null || true)"
   [ -n "$keystore" ] && [ -f "$keystore" ] ||
-    fail "No upload key set up for release builds: see the top of scripts/android.sh"
+    fail "No upload key set up for release builds: see the top of scripts/build-app.sh"
   grep -q '^gainsTrainKeystorePassword=' "$gradle_props" ||
-    fail "gainsTrainKeystorePassword is missing from $gradle_props: see the top of scripts/android.sh"
+    fail "gainsTrainKeystorePassword is missing from $gradle_props: see the top of scripts/build-app.sh"
 fi
 
 # Capacitor's command-line tool shares anonymous usage data unless told otherwise.
@@ -154,7 +183,7 @@ say "Done: $built ($(du -h "$built" | cut -f1))"
 versions="${APK_DIR:-$HOME/repos/apk_versions}"
 mkdir -p "$versions"
 commit="$(git rev-parse --short HEAD)"
-[ -z "$(git status --porcelain)" ] || commit="$commit-dirty"
+if [ -n "$(git status --porcelain)" ] || $off_main; then commit="$commit-dirty"; fi
 copy="$versions/$name-$commit.${built##*.}"
 cp "$built" "$copy"
 say "Copy: $copy"

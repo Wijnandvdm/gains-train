@@ -22,7 +22,7 @@ flowchart TB
     SRC["frontend/src<br/>React app"] --> VITE["npm run build"]
     LIB --> VITE
     VITE --> DIST["dist/<br/>static files"]
-    DIST --> APK["scripts/android.sh<br/>Android app (APK)"]
+    DIST --> APK["scripts/build-app.sh<br/>Android app (AAB, APK)"]
   end
 
   subgraph phone["On your phone"]

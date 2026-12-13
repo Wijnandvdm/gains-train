@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Develop gains-train with one command:   scripts/dev.sh   → http://localhost:5173
+# Develop gains-train with one command:   scripts/run-dev-server.sh   → http://localhost:5173
 #
 # It checks and sets up everything first, then starts the dev server (also reachable on your
 # network, so you can open it on your phone). Ctrl-C stops it. Each step does nothing when
@@ -16,7 +16,7 @@
 # Handy commands (from frontend/, or prefix with scripts/frontend-run.sh from the repo root):
 #   npm test                       the test suite (npm run test:watch keeps it running)
 #   npm run lint / npx knip        lint / unused code
-#   scripts/android.sh (repo root) the Android app: the product, see that script
+#   scripts/build-app.sh           the Android app, the product (repo root): see that script
 #   scripts/screenshots.sh         the Play Store screenshots (repo root)
 #   node scripts/check-exercise-names.mjs [names.json]
 #                                  check exercise names against the naming standards (repo root)

@@ -14,7 +14,7 @@ What to fill in on the Play Console, prepared so it's copy and paste.
 | Category | Health & Fitness |
 | Privacy policy | `https://github.com/Wijnandvdm/gains-train/blob/main/PRIVACY.md` |
 
-The upload: `scripts/android.sh --release` builds the signed app bundle
+The upload: `scripts/build-app.sh` builds the signed app bundle
 (`gains-train-<version>.aab`); set up the upload key first, see the top of that script.
 Choose **Play App Signing** (the default): Google keeps the key that signs the app for
 phones, you keep the upload key.

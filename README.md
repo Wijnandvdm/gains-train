@@ -12,27 +12,30 @@ How it fits together, in three diagrams: [docs/how-it-works.md](docs/how-it-work
 ## Develop
 
 ```bash
-scripts/dev.sh   # → http://localhost:5173
+scripts/run-dev-server.sh   # → http://localhost:5173
 ```
 
 It checks and sets up everything it needs (Node 22, packages, the exercise library, the git
 hooks) and starts the app. What each step does, the checks that run on commit and push, and
-the handy commands are explained at the top of [scripts/dev.sh](scripts/dev.sh).
+the handy commands are explained at the top of [scripts/run-dev-server.sh](scripts/run-dev-server.sh).
 
 ## Android app
 
-The same app as an Android APK: fully offline, with no internet access at all.
+The same app for Android: fully offline, with no internet access at all.
 
 ```bash
-scripts/android.sh
+scripts/build-app.sh         # the app bundle (.aab) for Google Play
+scripts/build-app.sh --apk   # an APK to install on your phone yourself
 ```
 
+Builds come from main: on another branch it asks first.
+
 How it's built, how to install it on your phone, and where the app's id, icons and permissions
-live: see the top of [scripts/android.sh](scripts/android.sh).
+live: see the top of [scripts/build-app.sh](scripts/build-app.sh).
 
 ## Google Play
 
-`scripts/android.sh --release` builds the signed app bundle to upload. Everything to fill in
+`scripts/build-app.sh` builds the signed app bundle to upload. Everything to fill in
 on the Play Console (store listing texts, the answers for each form) is in
 [docs/google-play.md](docs/google-play.md). Privacy policy: [PRIVACY.md](PRIVACY.md).
 `scripts/screenshots.sh` takes the store screenshots (outside the repo; see the top of
