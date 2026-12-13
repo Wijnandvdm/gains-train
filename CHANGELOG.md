@@ -14,6 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   different number of days) offers to make the weekly goal match its number of days.
 - New exercises: Machine Lat Pullover, Iso-Lateral DY Row (both arms and single arm; its page
   tells the Dorian Yates story) and Ring Tricep Extension.
+- A few exercises tell where their name comes from on their page: the DY row and JM Press.
 
 ### Changed
 

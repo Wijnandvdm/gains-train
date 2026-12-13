@@ -14,7 +14,8 @@
 // <id>/1.svg (end pose). Every name meets the naming standards (check-exercise-names.mjs).
 //
 // Exercises that have no instructions in free-exercise-db get the hand-written ones in
-// exercise-instructions.json (next to this script).
+// exercise-instructions.json (next to this script). A few get a word about where they come
+// from (JM Press, the DY row): exercise-descriptions.json, by id, for any library exercise.
 //
 // Usage: node build-exercises.mjs <free-exercise-db exercises.json> <workout-guide package dir>
 //                                 <exercise-map.json> <output dir>
@@ -34,6 +35,10 @@ const ownInstructions = read(
 // free-exercise-db exercises without a drawing that the library has too (by id → their name,
 // tidied up to the naming standards). The app shows their muscles in place of a drawing.
 const extra = read(new URL("./exercise-extra.json", import.meta.url));
+// A word about where an exercise comes from (by id), shown on its page. Any library exercise.
+const descriptions = read(
+  new URL("./exercise-descriptions.json", import.meta.url),
+);
 // Our own exercises, in neither dataset: whole records, in free-exercise-db's shape. Undrawn.
 const own = read(new URL("./exercise-own.json", import.meta.url));
 
@@ -167,6 +172,13 @@ for (const e of library) {
 const retired = [...fed.values()]
   .filter((e) => !used.has(e.id))
   .map((e) => ({ ...e, images: [] }));
+
+for (const [id, description] of Object.entries(descriptions)) {
+  const exercise = library.find((e) => e.id === id);
+  if (!exercise)
+    throw new Error(`exercise-descriptions.json: ${id} isn't in the library`);
+  exercise.description = description;
+}
 
 library.sort((a, b) => a.name.localeCompare(b.name));
 writeFileSync(join(out, "exercises.json"), JSON.stringify(library));
