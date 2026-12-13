@@ -47,15 +47,17 @@ export async function workoutsBetween(from?: string, to?: string): Promise<Store
 
 /**
  * Your previous finished sessions of an exercise, newest first (for "last time"), however long
- * ago. Only sessions where you did it: a routine workout also holds the exercises you skipped.
- * Their sets are the ones really done, warm-ups included (not rows you never ticked off).
+ * ago (or before a day). Only sessions where you did it: a routine workout also holds the
+ * exercises you skipped. Their sets are the ones really done, warm-ups included (not rows you
+ * never ticked off).
  */
 export async function exerciseSessions(
   exerciseId: ExerciseId,
   limit = 1,
+  before = '9999-99-99',
 ): Promise<ExerciseSession[]> {
   const workouts = (await db.workouts.where('exercise_ids').equals(exerciseId).toArray())
-    .filter((w) => w.status === 'completed')
+    .filter((w) => w.status === 'completed' && w.performed_on < before)
     .sort(newestFirst)
   const sessions: ExerciseSession[] = []
   for (const w of workouts) {
@@ -100,6 +102,24 @@ export function newSet(
     completed_at: null,
     ...fields,
   }
+}
+
+/**
+ * Sets to fill in for an exercise done on a past day: those of the time before it (to correct),
+ * or `count` empty ones when there's none.
+ */
+export async function setsFromTimeBefore(
+  exerciseId: ExerciseId,
+  workoutExerciseId: string,
+  day: string,
+  count = 1,
+): Promise<WorkoutSet[]> {
+  const [last] = await exerciseSessions(exerciseId, 1, day)
+  if (!last) return Array.from({ length: count }, (_, i) => newSet(workoutExerciseId, i + 1))
+  return last.sets.map((s, i) => ({
+    ...newSet(workoutExerciseId, i + 1, { weight_kg: s.weight_kg, reps: s.reps, side: s.side }),
+    is_warmup: s.is_warmup,
+  }))
 }
 
 export function isPerformed(set: WorkoutSet, workout: Pick<StoredWorkout, 'import_key'>): boolean {
@@ -249,10 +269,18 @@ export async function editSets(
   sets: Map<string, WorkoutSet[]>,
   /** The notes as they should be: on the day, and per exercise (by its id in the workout). */
   notes?: { day: string | null; exercises: Map<string, string | null> },
+  /** The exercises as edited: the new ones among them (with a set in `sets`) are added. */
+  exercises: { id: string; exercise_id: ExerciseId }[] = [],
 ): Promise<void> {
   await modify(workoutId, (w) => {
-    const done = w.ended_at ?? new Date().toISOString()
+    // Sets ticked off now count as done when the workout ended (or, without times, that day).
+    const done = w.ended_at ?? new Date(`${w.performed_on}T12:00:00`).toISOString()
     if (notes) w.notes = notes.day
+    for (const { id, exercise_id } of exercises) {
+      if (sets.get(id)?.length && !w.exercises.some((we) => we.id === id)) {
+        w.exercises.push({ id, exercise_id, position: 0, notes: null, sets: [] })
+      }
+    }
     for (const we of w.exercises) {
       if (notes?.exercises.has(we.id)) we.notes = notes.exercises.get(we.id) ?? null
       const edited = sets.get(we.id)
@@ -264,6 +292,31 @@ export async function editSets(
         completed_at: s.completed_at ?? done,
       }))
     }
+  })
+}
+
+/**
+ * A workout you did but didn't log, added afterwards from memory: finished, on that day,
+ * without times. Its exercises, sets and notes as in editSets.
+ */
+export async function addPastWorkout(
+  workout: Pick<StoredWorkout, 'id' | 'name' | 'performed_on' | 'routine_day_id'>,
+  sets: Map<string, WorkoutSet[]>,
+  notes: { day: string | null; exercises: Map<string, string | null> },
+  exercises: { id: string; exercise_id: ExerciseId }[],
+): Promise<void> {
+  await db.transaction('rw', db.workouts, async () => {
+    await db.workouts.add({
+      ...workout,
+      status: 'completed',
+      started_at: null,
+      ended_at: null,
+      notes: null,
+      import_key: null,
+      exercises: [],
+      exercise_ids: [],
+    })
+    await editSets(workout.id, sets, notes, exercises)
   })
 }
 

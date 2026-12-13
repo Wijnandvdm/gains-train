@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import type { WorkoutDetail, WorkoutSet } from '../data/types'
-import { newSet } from '../data/workouts'
+import type { ExerciseSummary, WorkoutDetail, WorkoutExercise, WorkoutSet } from '../data/types'
+import { newSet, setsFromTimeBefore } from '../data/workouts'
+import { ExercisePicker } from '../components/workout/ExercisePicker'
+import { uuid } from '../lib/uuid'
 import { NoteIconButton, NoteSheet } from '../components/workout/SetNote'
 import { DAY, dayAndExercise, EXERCISE, type NoteTarget } from '../workout/noteTargets'
 import { ExerciseThumb } from '../components/ExerciseImage'
@@ -160,26 +162,41 @@ type Draft = { set: WorkoutSet; weight: string; reps: string }
 const input =
   'w-full rounded-md border border-transparent bg-neutral-100 px-1 py-1.5 text-center tabular-nums outline-none focus:border-train-500 dark:bg-neutral-800'
 
+const toDraft = (set: WorkoutSet): Draft => ({
+  set,
+  weight: weightInputText(set.weight_kg),
+  reps: set.reps === null ? '' : String(set.reps),
+})
+
 /** Weight and reps as typed; a set is valid with a weight (0 for bodyweight) and 1 rep or more. */
 const isValid = (d: Draft) => parseWeight(d.weight) !== null && (parseReps(d.reps) ?? 0) >= 1
 
+type SaveEdits = (
+  sets: Map<string, WorkoutSet[]>,
+  notes: { day: string | null; exercises: Map<string, string | null> },
+  exercises: { id: string; exercise_id: string }[],
+) => Promise<void>
+
 /**
- * Correcting a workout afterwards: change the numbers, remove sets you didn't do, add ones you
- * forgot. Nothing is written until Save, then all at once (records and stamps follow).
+ * Correcting a workout afterwards: change the numbers, remove sets you didn't do, add ones (or
+ * exercises) you forgot. Nothing is written until Save, then all at once (records and stamps
+ * follow). `isNew`: a workout added from memory, not saved yet (`save` writes it).
  */
-function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => void }) {
+export function EditSets({
+  workout,
+  onDone,
+  isNew = false,
+  save: saveEdits = (sets, notes, exercises) => editSets(workout.id, sets, notes, exercises),
+}: {
+  workout: WorkoutDetail
+  onDone: () => void
+  isNew?: boolean
+  save?: SaveEdits
+}) {
+  const [exercises, setExercises] = useState<WorkoutExercise[]>(workout.exercises)
+  const [picking, setPicking] = useState(false)
   const [drafts, setDrafts] = useState(
-    () =>
-      new Map(
-        workout.exercises.map((we) => [
-          we.id,
-          we.sets.map((set): Draft => ({
-            set,
-            weight: weightInputText(set.weight_kg),
-            reps: set.reps === null ? '' : String(set.reps),
-          })),
-        ]),
-      ),
+    () => new Map(workout.exercises.map((we) => [we.id, we.sets.map(toDraft)])),
   )
   // The notes on the day and on each exercise, as they'll be saved (a set's note is in its draft).
   const [dayNote, setDayNote] = useState(workout.notes)
@@ -188,15 +205,28 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
   )
   // The note sheet: for which exercise (null: just the day), and what it opens on.
   const [writing, setWriting] = useState<{ exerciseId: string | null; at: string } | null>(null)
-  const save = useAction(editSets)
+  const save = useAction(saveEdits)
   const rows = (id: string) => drafts.get(id) ?? []
   const change = (id: string, next: Draft[]) => setDrafts((prev) => new Map(prev).set(id, next))
-  const valid = [...drafts.values()].flat().every(isValid)
+  const allDrafts = [...drafts.values()].flat()
+  const valid = allDrafts.every(isValid) && (!isNew || allDrafts.length > 0)
+
+  /** A forgotten exercise: with the sets of the time before this workout, to correct. */
+  const addExercise = useAction(async (exercise: ExerciseSummary) => {
+    setPicking(false)
+    const id = uuid()
+    const sets = await setsFromTimeBefore(exercise.id, id, workout.performed_on)
+    setExercises((prev) => [
+      ...prev,
+      { id, position: prev.length + 1, notes: null, sets, exercise },
+    ])
+    change(id, sets.map(toDraft))
+  })
 
   /** What the sheet can write a note on: the day, and (for an exercise) it and its sets. */
   function noteTargets(exerciseId: string | null): NoteTarget[] {
     const day = { note: dayNote, onChange: setDayNote }
-    const we = workout.exercises.find((e) => e.id === exerciseId)
+    const we = exercises.find((e) => e.id === exerciseId)
     if (!we) return [{ id: DAY, label: 'Whole day', what: 'the day', ...day }]
     const sets = rows(we.id)
     const labels = setLabels(sets.map((d) => d.set))
@@ -228,13 +258,16 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
         ds.map((d) => ({ ...d.set, weight_kg: parseWeight(d.weight), reps: parseReps(d.reps) })),
       ]),
     )
-    save.run(workout.id, sets, { day: dayNote, exercises: exerciseNotes }).then(onDone, () => {})
+    const listed = exercises.map((we) => ({ id: we.id, exercise_id: we.exercise.id }))
+    save.run(sets, { day: dayNote, exercises: exerciseNotes }, listed).then(onDone, () => {})
   }
 
   return (
     <>
       <p className="text-sm text-neutral-500">
-        Change what you did. Every set you keep counts as done; remove the ones you didn’t do.
+        {isNew
+          ? 'Filled in with what you did the time before: change it to what you did that day, and remove the sets you didn’t do.'
+          : 'Change what you did. Every set you keep counts as done; remove the ones you didn’t do.'}
       </p>
       <button
         type="button"
@@ -259,7 +292,7 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
           onClose={() => setWriting(null)}
         />
       )}
-      {workout.exercises.map((we) => {
+      {exercises.map((we) => {
         const sets = rows(we.id)
         const labels = setLabels(sets.map((d) => d.set))
         const note = exerciseNotes.get(we.id) ?? null
@@ -374,6 +407,21 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
           </section>
         )
       })}
+      <button
+        type="button"
+        className="btn self-start"
+        onClick={() => setPicking(true)}
+        disabled={addExercise.isPending}
+      >
+        + Add exercise
+      </button>
+      <ErrorMessage error={addExercise.error} prefix="Couldn't add it:" />
+      {picking && (
+        <ExercisePicker
+          onPick={(exercise) => void addExercise.run(exercise).catch(() => {})}
+          onClose={() => setPicking(false)}
+        />
+      )}
       <div className="flex gap-2">
         <button type="button" className="btn flex-1" onClick={onDone} disabled={save.isPending}>
           Cancel
@@ -384,12 +432,14 @@ function EditSets({ workout, onDone }: { workout: WorkoutDetail; onDone: () => v
           onClick={onSave}
           disabled={!valid || save.isPending}
         >
-          Save changes
+          {isNew ? 'Save workout' : 'Save changes'}
         </button>
       </div>
       {!valid && (
         <p className="text-center text-sm text-neutral-500">
-          Every set needs a weight (0 for bodyweight) and at least 1 rep.
+          {allDrafts.length === 0
+            ? 'Add the exercises you did.'
+            : 'Every set needs a weight (0 for bodyweight) and at least 1 rep.'}
         </p>
       )}
       <ErrorMessage error={save.error} prefix="Couldn't save:" className="text-center" />
