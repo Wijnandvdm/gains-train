@@ -13,6 +13,9 @@ import { plural } from '../lib/format'
 import { ExercisePicker } from '../components/workout/ExercisePicker'
 import { CustomExerciseForm } from '../components/CustomExerciseForm'
 import { WeightChoice } from '../components/WeightChoice'
+import { SideChoice } from '../components/SideChoice'
+import { isOneSided } from '../data/sides'
+import { weightMode } from '../data/weightModes'
 import { MachineSettings } from '../components/MachineSettings'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { useAction } from '../lib/useAction'
@@ -79,6 +82,24 @@ function NotFound() {
   )
 }
 
+/**
+ * Settings most people never need, folded away: what the logged weight means (dumbbells and
+ * barbells) and one side at a time (one-sided exercises). Not there when neither applies.
+ */
+function AdvancedSettings({ exercise }: { exercise: ExerciseSummary }) {
+  const sided = isOneSided(exercise)
+  if (weightMode(exercise) === null && !sided) return null
+  return (
+    <details className="card p-3">
+      <summary className="cursor-pointer font-semibold">Advanced settings</summary>
+      <div className="mt-3 flex flex-col gap-5">
+        <WeightChoice exercise={exercise} />
+        {sided && <SideChoice exercise={exercise} />}
+      </div>
+    </details>
+  )
+}
+
 function Exercise({ exercise }: { exercise: ExerciseSummary }) {
   const details = [exercise.level, exercise.equipment, exercise.mechanic, exercise.force].filter(
     (d): d is string => Boolean(d),
@@ -118,7 +139,7 @@ function Exercise({ exercise }: { exercise: ExerciseSummary }) {
         <MachineSettings exerciseId={exercise.id} />
       </section>
 
-      <WeightChoice exercise={exercise} />
+      <AdvancedSettings exercise={exercise} />
 
       <MusclesWorked primary={exercise.primary_muscles} secondary={exercise.secondary_muscles} />
 

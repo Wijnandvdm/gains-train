@@ -87,7 +87,7 @@ type ExerciseLookup = (id: ExerciseId) => ExerciseSummary
 export function newSet(
   workoutExerciseId: string,
   position: number,
-  fields: Partial<Pick<WorkoutSet, 'weight_kg' | 'reps' | 'notes' | 'completed_at'>> = {},
+  fields: Partial<Pick<WorkoutSet, 'weight_kg' | 'reps' | 'notes' | 'completed_at' | 'side'>> = {},
 ): WorkoutSet {
   return {
     id: uuid(),

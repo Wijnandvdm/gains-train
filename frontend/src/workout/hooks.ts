@@ -10,6 +10,7 @@ import type {
   ExerciseSession,
   ExerciseSummary,
   RoutineDay,
+  Side,
   WorkoutSet,
   WorkoutDetail,
   WorkoutSummary,
@@ -125,7 +126,7 @@ export function useWorkoutActions() {
       /** Start a routine day in one tap: the day's exercises, with the first set logged. */
       async startDay(
         day: RoutineDay,
-        firstSet: { weight_kg: number; reps: number; notes?: string | null },
+        firstSet: { weight_kg: number; reps: number; notes?: string | null; side?: Side },
         /** Notes written on the card before the first set: on the day, and on its exercise. */
         notes: { day: string | null; exercise: string | null } = { day: null, exercise: null },
       ) {

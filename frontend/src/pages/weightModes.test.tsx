@@ -21,7 +21,11 @@ describe('one or two dumbbells', () => {
     const user = userEvent.setup()
     const router = renderApp(`/exercises/${PRESS.id}`)
 
+    // Folded away under Advanced settings, until you open it.
     const choice = await screen.findByRole('radiogroup', { name: 'Dumbbells' })
+    expect(choice).not.toBeVisible()
+    await user.click(screen.getByText('Advanced settings'))
+    expect(choice).toBeVisible()
     expect(within(choice).getByRole('radio', { name: /Two, weight of each/ })).toBeChecked()
     await user.click(within(choice).getByRole('radio', { name: /Two, total weight/ }))
     // You have a set logged: it asks about that one. Leave it: it was the total all along.
@@ -78,6 +82,7 @@ describe('how a barbell is logged', () => {
     const user = userEvent.setup()
     const router = renderApp(`/exercises/${SQUAT.id}`)
 
+    await user.click(await screen.findByText('Advanced settings'))
     const choice = await screen.findByRole('radiogroup', { name: 'Barbell' })
     expect(within(choice).getByRole('radio', { name: /Total, with the bar/ })).toBeChecked()
     expect(screen.queryByLabelText('Bar weight (kg)')).toBeNull() // the bar is in what you log
@@ -113,6 +118,7 @@ describe('how a barbell is logged', () => {
     const user = userEvent.setup()
     renderApp(`/exercises/${SQUAT.id}`)
 
+    await user.click(await screen.findByText('Advanced settings'))
     const choice = await screen.findByRole('radiogroup', { name: 'Barbell' })
     await user.click(within(choice).getByRole('radio', { name: /Plates only/ }))
     await screen.findByRole('group', { name: 'Convert logged sets' })
@@ -143,6 +149,7 @@ describe('switching how dumbbells are logged', () => {
     const user = userEvent.setup()
     renderApp(`/exercises/${PRESS.id}`)
 
+    await user.click(await screen.findByText('Advanced settings'))
     const choice = await screen.findByRole('radiogroup', { name: 'Dumbbells' })
     await user.click(within(choice).getByRole('radio', { name: /Two, total weight/ }))
     const question = await screen.findByRole('group', { name: 'Convert logged sets' })

@@ -18,6 +18,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - A workout in History shows the stamps it earned, and a stamp's explanation links to the
   workout that earned it.
 - The Gym birthday stamp says which date your birthday is.
+- One side at a time: for single-arm and single-leg exercises (and split squats, lunges,
+  step-ups, …) you can log each side as its own set, alternating from the side you pick or all of
+  one side first. Off until you choose it, in the exercise's new Advanced settings.
 
 ### Changed
 
@@ -26,6 +29,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The Train yard stamps are earned once, no longer again every 10 workouts.
 - "Other workout" and "Edit routine" on the Workout screen are real buttons now, not small grey
   links.
+- The dumbbell and barbell weight choices moved into an exercise's Advanced settings, folded
+  away until you open them.
 - With all stamps shown, a stamp's explanation opens right under its own row, not under the
   whole group.
 
