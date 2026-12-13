@@ -15,6 +15,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - The ×2 tag on a stamp you earned more than once is no longer cut off at the top of the
   Progress tab's stamp row.
 - Tapping a chart on the Progress tab no longer draws white focus borders around it.
+- Exercise names are readable again when editing your routine: the sets stepper moved to its
+  own line under the name.
+- Long day names wrap in the routine editor too (up to three lines, then they scroll).
 
 ## [1.7.0] - 2026-12-08
 
