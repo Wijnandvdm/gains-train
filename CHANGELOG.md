@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-13
+
 ### Added
 
 - Add a workout you did but didn't log: tap the day in History, then "+ Add a workout from
