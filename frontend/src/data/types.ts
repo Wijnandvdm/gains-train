@@ -23,6 +23,8 @@ export type ExerciseSummary = {
   primary_muscles: string[]
   secondary_muscles: string[]
   image_urls: string[]
+  /** A word about where it comes from, for the few that need one. */
+  description?: string
 }
 
 export type ExerciseFilters = { muscles: string[]; equipment: string[] }

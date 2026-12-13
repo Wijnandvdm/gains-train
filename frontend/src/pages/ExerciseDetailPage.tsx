@@ -105,6 +105,9 @@ function Exercise({ exercise }: { exercise: ExerciseSummary }) {
             </li>
           ))}
         </ul>
+        {exercise.description && (
+          <p className="text-sm text-neutral-600 dark:text-neutral-300">{exercise.description}</p>
+        )}
       </header>
 
       {exercise.is_custom && <CustomControls exercise={exercise} />}

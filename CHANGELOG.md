@@ -12,8 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - The routine editor has your weekly goal too, and saving a new routine (or one with a
   different number of days) offers to make the weekly goal match its number of days.
-- New exercises: Machine Lat Pullover, Iso-Lateral Dorian Yates Row (both arms and single arm)
-  and Ring Tricep Extension.
+- New exercises: Machine Lat Pullover, Iso-Lateral DY Row (both arms and single arm; its page
+  tells the Dorian Yates story) and Ring Tricep Extension.
 
 ### Changed
 
