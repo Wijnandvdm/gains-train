@@ -8,6 +8,7 @@ import { HistoryPage } from './pages/HistoryPage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProgressPage } from './pages/ProgressPage'
 import { WorkoutDetailPage } from './pages/WorkoutDetailPage'
+import { AddWorkoutPage } from './pages/AddWorkoutPage'
 import { WorkoutPage } from './pages/WorkoutPage'
 
 // Screens you rarely open (setup, settings, the routine editor, the privacy policy) load when first opened, so the
@@ -39,6 +40,7 @@ export const routes: RouteObject[] = [
           { index: true, element: <Navigate to="/workout" replace /> },
           { path: 'workout', element: <WorkoutPage /> },
           { path: 'history', element: <HistoryPage /> },
+          { path: 'history/new/:day', element: <AddWorkoutPage /> },
           { path: 'history/:workoutId', element: <WorkoutDetailPage /> },
           { path: 'exercises', element: <ExercisesPage /> },
           { path: 'exercises/:exerciseId', element: <ExerciseDetailPage /> },

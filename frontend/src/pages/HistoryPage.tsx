@@ -347,6 +347,12 @@ function DayWorkouts({
           ))}
         </ul>
       )}
+      {!isFuture && (
+        // Trained but didn't log it: add it from memory.
+        <Link to={`/history/new/${day}`} className="btn self-start">
+          + Add a workout from memory
+        </Link>
+      )}
     </div>
   )
 }
