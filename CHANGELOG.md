@@ -8,6 +8,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- The routine editor has your weekly goal too, and saving a new routine (or one with a
+  different number of days) offers to make the weekly goal match its number of days.
+
+### Changed
+
+- Settings: the weekly goal card comes first as "Weekly goal", with the Gains Line explained
+  under it.
+
 ## [1.7.1] - 2026-12-11
 
 ### Fixed

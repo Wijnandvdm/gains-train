@@ -122,7 +122,7 @@ describe('calendar history', () => {
 
     // Settings loads on first use, then the router moves on.
     await waitFor(() => expect(router.state.location.pathname).toBe('/settings'))
-    const target = await screen.findByLabelText('Your weekly goal (workouts per week)')
+    const target = await screen.findByLabelText('Workouts per week')
     await waitFor(() => expect(target).toHaveFocus())
   })
 

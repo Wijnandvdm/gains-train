@@ -88,9 +88,9 @@ export function SettingsPage() {
         </p>
       </Card>
 
-      <Card title="The Gains Line">
+      <Card title="Weekly goal">
         <label className="flex items-center justify-between gap-3 text-sm">
-          Your weekly goal (workouts per week)
+          Workouts per week
           <select
             id="weekly-target"
             ref={weeklyTarget}
@@ -105,6 +105,9 @@ export function SettingsPage() {
             ))}
           </select>
         </label>
+        <h3 className="border-t border-neutral-200 pt-3 text-sm font-semibold dark:border-neutral-800">
+          The Gains Line
+        </h3>
         <p className="text-sm text-neutral-500">
           Every week you reach your goal adds to your streak. You earn a ticket for every 4 weeks in
           a row and for every extra workout, and a ticket saves your streak when a week falls short.
