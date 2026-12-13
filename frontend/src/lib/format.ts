@@ -52,27 +52,33 @@ export function localDateString(date = new Date()): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
 }
 
-const dayFormat = new Intl.DateTimeFormat(undefined, {
+/**
+ * Dates in English whatever the phone's language, like the rest of the app (a Dutch phone said
+ * "za" for Saturday), in British order: "Sat 12 Sept".
+ */
+export const DATE_LOCALE = 'en-GB'
+
+const dayFormat = new Intl.DateTimeFormat(DATE_LOCALE, {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
 })
-const dayWithYearFormat = new Intl.DateTimeFormat(undefined, {
+const dayWithYearFormat = new Intl.DateTimeFormat(DATE_LOCALE, {
   weekday: 'short',
   day: 'numeric',
   month: 'short',
   year: 'numeric',
 })
 
-/** "Mon 15 Sep" (with the year when it isn't this year) */
+/** "Mon 15 Sept" (with the year when it isn't this year) */
 export function formatDay(isoDate: string, now = new Date()): string {
   const date = parseLocalDate(isoDate)
   return (date.getFullYear() === now.getFullYear() ? dayFormat : dayWithYearFormat).format(date)
 }
 
-const shortDayFormat = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
+const shortDayFormat = new Intl.DateTimeFormat(DATE_LOCALE, { day: 'numeric', month: 'short' })
 
-/** "15 Sep" / "Sep 15" (per locale): for tight spaces. */
+/** "15 Sept": for tight spaces. */
 export function formatShortDay(isoDate: string): string {
   return shortDayFormat.format(parseLocalDate(isoDate))
 }

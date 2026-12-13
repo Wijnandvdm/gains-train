@@ -21,6 +21,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 - Settings: the weekly goal card comes first as "Weekly goal", with the Gains Line explained
   under it.
 
+### Fixed
+
+- Dates are in English on every phone, like the rest of the app (a phone set to Dutch showed
+  "za" for Saturday), with the day before the month: "Sat 12 Sept".
+
 ## [1.7.1] - 2026-12-11
 
 ### Fixed

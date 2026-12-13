@@ -15,11 +15,11 @@ import {
   WEEKS_PER_TICKET,
 } from '../data/line'
 import { useGainsLine } from '../line'
-import { formatDay, parseLocalDate, plural } from '../lib/format'
+import { DATE_LOCALE, formatDay, parseLocalDate, plural } from '../lib/format'
 import { Explain } from './Explain'
 import { DepotIcon, TicketIcon } from './icons'
 
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
+const weekday = new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'short' })
 const capital = (s: string) => s[0]!.toUpperCase() + s.slice(1)
 
 /** "3 more to two months": the way to the next milestone. */
