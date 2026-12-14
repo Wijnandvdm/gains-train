@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-14
+
 ### Changed
 
 - One side at a time is now also there for Iso-Lateral DY Row, and for your own step-ups
