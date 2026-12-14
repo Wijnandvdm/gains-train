@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import type { UserEvent } from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
-import { expect } from 'vitest'
+import { expect, vi } from 'vitest'
 import type { ExerciseSummary } from '../data/types'
 import { routes } from '../routes'
 import { libraryExercise } from './library'
@@ -45,4 +45,29 @@ export async function doSetOnCard(
     await user.type(within(card()).getByLabelText(label), value)
   }
   await user.click(within(card()).getByRole('button', { name: '✓ Done' }))
+}
+
+/**
+ * jsdom doesn't lay out pages, so dragging has nowhere to go: give each draggable row a place,
+ * one under the other in page order, so the keyboard can move it (Space, arrows, Space).
+ */
+export function layOutRows() {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const rows = [...document.querySelectorAll('[aria-roledescription="sortable"]')].map(
+      (handle) => handle.closest('[style]') ?? handle,
+    )
+    const i = rows.findIndex((row) => row === this || row.contains(this))
+    const top = i < 0 ? 0 : i * 50
+    return {
+      x: 0,
+      y: top,
+      top,
+      left: 0,
+      width: 300,
+      height: i < 0 ? 0 : 40,
+      bottom: top + 40,
+      right: 300,
+      toJSON: () => ({}),
+    } as DOMRect
+  })
 }
