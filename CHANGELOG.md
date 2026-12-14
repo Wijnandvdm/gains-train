@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- One side at a time is now also there for Iso-Lateral DY Row, and for your own step-ups
+  however you write them ("Cable step up").
+
 ## [1.9.0] - 2026-12-13
 
 ### Added

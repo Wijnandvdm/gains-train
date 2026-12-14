@@ -10,6 +10,10 @@ describe('one side at a time', () => {
     expect(sided('Reverse Lunge')).toBe(true)
     expect(sided('Concentration Curl')).toBe(true)
     expect(sided('Machine Glute Kickback')).toBe(true)
+    expect(sided('Iso-Lateral DY Row')).toBe(true)
+    // Your own exercises, named your way.
+    expect(sided('Cable Step Up')).toBe(true)
+    expect(sided('cable step-up')).toBe(true)
     // Walking lunges alternate as you walk; a tricep kickback takes two dumbbells.
     expect(sided('Walking Lunge')).toBe(false)
     expect(sided('Tricep Kickback')).toBe(false)
