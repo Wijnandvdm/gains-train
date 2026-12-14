@@ -62,7 +62,7 @@ export function loadLibrary(): Promise<Map<string, ExerciseSummary>> {
 
 /**
  * Exercises that were in an earlier version of the library, by id (see
- * scripts/build-exercises.mjs). Only needed when your data still refers to one of them.
+ * scripts/make-exercise-library.mjs). Only needed when your data still refers to one of them.
  */
 export function loadRetired(): Promise<Map<string, ExerciseSummary>> {
   loadingRetired ??= fetchExercises('retired.json').catch((e: unknown) => {

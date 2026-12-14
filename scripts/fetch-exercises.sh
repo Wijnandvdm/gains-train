@@ -5,7 +5,7 @@
 # public domain) where they match (scripts/exercise-map.json), else hand-written ones
 # (scripts/exercise-instructions.json); plus undrawn free-exercise-db exercises picked in
 # scripts/exercise-extra.json, and our own in scripts/exercise-own.json; descriptions in
-# scripts/exercise-descriptions.json. See scripts/build-exercises.mjs.
+# scripts/exercise-descriptions.json. See scripts/make-exercise-library.mjs.
 # The app serves these as static files. Both sources are pinned, so everyone gets the same
 # library. Skips the work when that version is already there. Usage: scripts/fetch-exercises.sh [--force]
 set -euo pipefail
@@ -15,7 +15,7 @@ WG_COMMIT=aac599224bb9780305239607ef98540b7e0ce389
 target="$root/frontend/public/exercises"
 # Rebuild when a source, the mapping, the written instructions, the undrawn exercises, the
 # descriptions, the naming standards or the build script changes.
-version="$FED_COMMIT $WG_COMMIT $(cat "$root/scripts/exercise-map.json" "$root/scripts/exercise-instructions.json" "$root/scripts/exercise-extra.json" "$root/scripts/exercise-own.json" "$root/scripts/exercise-descriptions.json" "$root/scripts/check-exercise-names.mjs" "$root/scripts/build-exercises.mjs" | sha1sum | cut -c1-12)"
+version="$FED_COMMIT $WG_COMMIT $(cat "$root/scripts/exercise-map.json" "$root/scripts/exercise-instructions.json" "$root/scripts/exercise-extra.json" "$root/scripts/exercise-own.json" "$root/scripts/exercise-descriptions.json" "$root/scripts/check-exercise-names.mjs" "$root/scripts/make-exercise-library.mjs" | sha1sum | cut -c1-12)"
 
 if [ "${1:-}" != "--force" ] && [ "$(cat "$target/VERSION" 2>/dev/null)" = "$version" ]; then
   echo "Exercise library already present"
@@ -34,7 +34,7 @@ curl -fsSL "https://codeload.github.com/bryllim/workout-guide/tar.gz/$WG_COMMIT"
     '*/packages/workout-guide/manifest.json' '*/packages/workout-guide/ATTRIBUTION.md' \
     '*/packages/workout-guide/LICENSE-ASSETS' '*/packages/workout-guide/assets/*/frame-*.svg'
 
-"$root/scripts/frontend-run.sh" node "$root/scripts/build-exercises.mjs" \
+"$root/scripts/frontend-run.sh" node "$root/scripts/make-exercise-library.mjs" \
   "$tmp/free-exercise-db.json" "$tmp/wg" "$root/scripts/exercise-map.json" "$tmp/out"
 rm -rf "$target"
 mv "$tmp/out" "$target"

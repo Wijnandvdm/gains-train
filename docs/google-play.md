@@ -16,6 +16,8 @@ What to fill in on the Play Console, prepared so it's copy and paste.
 
 The upload: `scripts/build-app.sh` builds the signed app bundle
 (`gains-train-<version>.aab`); set up the upload key first, see the top of that script.
+It then offers to upload it for you, as a draft release on closed testing to check and send
+for review in Play Console: see the top of `scripts/build-app.sh` for the key it needs.
 Choose **Play App Signing** (the default): Google keeps the key that signs the app for
 phones, you keep the upload key.
 

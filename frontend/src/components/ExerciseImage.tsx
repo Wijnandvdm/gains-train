@@ -3,7 +3,7 @@ import type { ExerciseSummary } from '../data/types'
 import { MuscleMap } from './MuscleMap'
 
 /**
- * An exercise drawing (a single-colour line drawing, see scripts/build-exercises.mjs), drawn
+ * An exercise drawing (a single-colour line drawing, see scripts/make-exercise-library.mjs), drawn
  * in the current text colour so it suits light and dark mode. Fills its box; `className` sets
  * size and position.
  */
