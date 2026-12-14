@@ -269,7 +269,10 @@ export async function editSets(
   sets: Map<string, WorkoutSet[]>,
   /** The notes as they should be: on the day, and per exercise (by its id in the workout). */
   notes?: { day: string | null; exercises: Map<string, string | null> },
-  /** The exercises as edited: the new ones among them (with a set in `sets`) are added. */
+  /**
+   * The exercises as edited, in their new order: the new ones among them (with a set in `sets`)
+   * are added.
+   */
   exercises: { id: string; exercise_id: ExerciseId }[] = [],
 ): Promise<void> {
   await modify(workoutId, (w) => {
@@ -281,6 +284,8 @@ export async function editSets(
         w.exercises.push({ id, exercise_id, position: 0, notes: null, sets: [] })
       }
     }
+    const order = exercises.map((e) => e.id)
+    if (order.length > 0) w.exercises.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
     for (const we of w.exercises) {
       if (notes?.exercises.has(we.id)) we.notes = notes.exercises.get(we.id) ?? null
       const edited = sets.get(we.id)

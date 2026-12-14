@@ -17,7 +17,7 @@
 // exercise-instructions.json (next to this script). A few get a word about where they come
 // from (JM Press, the DY row): exercise-descriptions.json, by id, for any library exercise.
 //
-// Usage: node build-exercises.mjs <free-exercise-db exercises.json> <workout-guide package dir>
+// Usage: node make-exercise-library.mjs <free-exercise-db exercises.json> <workout-guide package dir>
 //                                 <exercise-map.json> <output dir>
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

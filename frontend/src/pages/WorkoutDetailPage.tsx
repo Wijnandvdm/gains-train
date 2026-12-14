@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import type { ExerciseSummary, WorkoutDetail, WorkoutExercise, WorkoutSet } from '../data/types'
 import { newSet, setsFromTimeBefore } from '../data/workouts'
 import { ExercisePicker } from '../components/workout/ExercisePicker'
+import { SortableExercises } from '../components/workout/SortableExercises'
 import { uuid } from '../lib/uuid'
 import { NoteIconButton, NoteSheet } from '../components/workout/SetNote'
 import { DAY, dayAndExercise, EXERCISE, type NoteTarget } from '../workout/noteTargets'
@@ -292,121 +293,132 @@ export function EditSets({
           onClose={() => setWriting(null)}
         />
       )}
-      {exercises.map((we) => {
-        const sets = rows(we.id)
-        const labels = setLabels(sets.map((d) => d.set))
-        const note = exerciseNotes.get(we.id) ?? null
-        const hasNotes = !!note || sets.some((d) => d.set.notes)
-        return (
-          <section
-            key={we.id}
-            className="card flex flex-col gap-2 p-3"
-            aria-label={we.exercise.name}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="font-semibold">{we.exercise.name}</span>
-              <NoteIconButton
-                label={`${hasNotes ? 'Notes' : 'Add a note'} on ${we.exercise.name}`}
-                filled={hasNotes}
-                onClick={() => setWriting({ exerciseId: we.id, at: EXERCISE })}
-                className="p-1"
-              />
-            </div>
-            {note && (
-              <button
-                type="button"
-                aria-label={`Note on ${we.exercise.name}: ${note}`}
-                onClick={() => setWriting({ exerciseId: we.id, at: EXERCISE })}
-                className="-mt-1 text-left text-sm text-neutral-500 italic"
-              >
-                {note}
-              </button>
-            )}
-            <ol className="flex flex-col gap-1.5">
-              {sets.map((d, i) => {
-                const update = (patch: Partial<Draft>) =>
-                  change(
-                    we.id,
-                    sets.map((other, j) => (j === i ? { ...other, ...patch } : other)),
-                  )
-                return (
-                  <li
-                    key={d.set.id}
-                    className="grid grid-cols-[1.5rem_1fr_auto_1fr_auto_2rem] items-center gap-1.5 text-sm"
-                  >
-                    <span
-                      className={`text-center font-semibold ${d.set.is_warmup ? 'text-ticket-900 dark:text-ticket-400' : 'text-neutral-500'}`}
+      <SortableExercises
+        items={exercises.map((we) => ({ id: we.id, name: we.exercise.name, we }))}
+        onMove={({ we }, toIndex) =>
+          setExercises((prev) => {
+            const rest = prev.filter((other) => other.id !== we.id)
+            return [...rest.slice(0, toIndex), we, ...rest.slice(toIndex)]
+          })
+        }
+      >
+        {({ we }, dragHandle) => {
+          const sets = rows(we.id)
+          const labels = setLabels(sets.map((d) => d.set))
+          const note = exerciseNotes.get(we.id) ?? null
+          const hasNotes = !!note || sets.some((d) => d.set.notes)
+          return (
+            <section
+              key={we.id}
+              className="card flex flex-col gap-2 p-3"
+              aria-label={we.exercise.name}
+            >
+              <div className="flex items-center gap-2">
+                {exercises.length > 1 && dragHandle}
+                <span className="flex-1 font-semibold">{we.exercise.name}</span>
+                <NoteIconButton
+                  label={`${hasNotes ? 'Notes' : 'Add a note'} on ${we.exercise.name}`}
+                  filled={hasNotes}
+                  onClick={() => setWriting({ exerciseId: we.id, at: EXERCISE })}
+                  className="p-1"
+                />
+              </div>
+              {note && (
+                <button
+                  type="button"
+                  aria-label={`Note on ${we.exercise.name}: ${note}`}
+                  onClick={() => setWriting({ exerciseId: we.id, at: EXERCISE })}
+                  className="-mt-1 text-left text-sm text-neutral-500 italic"
+                >
+                  {note}
+                </button>
+              )}
+              <ol className="flex flex-col gap-1.5">
+                {sets.map((d, i) => {
+                  const update = (patch: Partial<Draft>) =>
+                    change(
+                      we.id,
+                      sets.map((other, j) => (j === i ? { ...other, ...patch } : other)),
+                    )
+                  return (
+                    <li
+                      key={d.set.id}
+                      className="grid grid-cols-[1.5rem_1fr_auto_1fr_auto_2rem] items-center gap-1.5 text-sm"
                     >
-                      {labels[i]}
-                    </span>
-                    <input
-                      aria-label={`Set ${labels[i]} weight (kg)`}
-                      aria-invalid={parseWeight(d.weight) === null}
-                      inputMode="decimal"
-                      value={d.weight}
-                      onChange={(e) => update({ weight: e.target.value })}
-                      onFocus={(e) => e.target.select()}
-                      className={`${input} ${parseWeight(d.weight) === null ? 'border-error-500!' : ''}`}
-                    />
-                    <span className="text-neutral-500">kg ×</span>
-                    <input
-                      aria-label={`Set ${labels[i]} reps`}
-                      aria-invalid={(parseReps(d.reps) ?? 0) < 1}
-                      inputMode="numeric"
-                      value={d.reps}
-                      onChange={(e) => update({ reps: e.target.value })}
-                      onFocus={(e) => e.target.select()}
-                      className={`${input} ${(parseReps(d.reps) ?? 0) < 1 ? 'border-error-500!' : ''}`}
-                    />
-                    <span className="text-neutral-500">reps</span>
-                    <button
-                      type="button"
-                      aria-label={`Remove set ${labels[i]}`}
-                      className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                      onClick={() =>
-                        change(
-                          we.id,
-                          sets.filter((_, j) => j !== i),
-                        )
-                      }
-                    >
-                      ✕
-                    </button>
-                    {d.set.notes && (
+                      <span
+                        className={`text-center font-semibold ${d.set.is_warmup ? 'text-ticket-900 dark:text-ticket-400' : 'text-neutral-500'}`}
+                      >
+                        {labels[i]}
+                      </span>
+                      <input
+                        aria-label={`Set ${labels[i]} weight (kg)`}
+                        aria-invalid={parseWeight(d.weight) === null}
+                        inputMode="decimal"
+                        value={d.weight}
+                        onChange={(e) => update({ weight: e.target.value })}
+                        onFocus={(e) => e.target.select()}
+                        className={`${input} ${parseWeight(d.weight) === null ? 'border-error-500!' : ''}`}
+                      />
+                      <span className="text-neutral-500">kg ×</span>
+                      <input
+                        aria-label={`Set ${labels[i]} reps`}
+                        aria-invalid={(parseReps(d.reps) ?? 0) < 1}
+                        inputMode="numeric"
+                        value={d.reps}
+                        onChange={(e) => update({ reps: e.target.value })}
+                        onFocus={(e) => e.target.select()}
+                        className={`${input} ${(parseReps(d.reps) ?? 0) < 1 ? 'border-error-500!' : ''}`}
+                      />
+                      <span className="text-neutral-500">reps</span>
                       <button
                         type="button"
-                        aria-label={`Note on set ${labels[i]}: ${d.set.notes}`}
-                        onClick={() => setWriting({ exerciseId: we.id, at: d.set.id })}
-                        className="col-span-full truncate pl-8 text-left text-neutral-500 italic"
+                        aria-label={`Remove set ${labels[i]}`}
+                        className="rounded-md p-1 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                        onClick={() =>
+                          change(
+                            we.id,
+                            sets.filter((_, j) => j !== i),
+                          )
+                        }
                       >
-                        {d.set.notes}
+                        ✕
                       </button>
-                    )}
-                  </li>
-                )
-              })}
-            </ol>
-            <button
-              type="button"
-              className="self-start text-sm font-medium text-train-700 dark:text-train-500"
-              onClick={() => {
-                // A forgotten set is usually like the one before it.
-                const last = sets.at(-1)
-                change(we.id, [
-                  ...sets,
-                  {
-                    set: newSet(we.id, sets.length + 1),
-                    weight: last?.weight ?? '',
-                    reps: last?.reps ?? '',
-                  },
-                ])
-              }}
-            >
-              + Add set
-            </button>
-          </section>
-        )
-      })}
+                      {d.set.notes && (
+                        <button
+                          type="button"
+                          aria-label={`Note on set ${labels[i]}: ${d.set.notes}`}
+                          onClick={() => setWriting({ exerciseId: we.id, at: d.set.id })}
+                          className="col-span-full truncate pl-8 text-left text-neutral-500 italic"
+                        >
+                          {d.set.notes}
+                        </button>
+                      )}
+                    </li>
+                  )
+                })}
+              </ol>
+              <button
+                type="button"
+                className="self-start text-sm font-medium text-train-700 dark:text-train-500"
+                onClick={() => {
+                  // A forgotten set is usually like the one before it.
+                  const last = sets.at(-1)
+                  change(we.id, [
+                    ...sets,
+                    {
+                      set: newSet(we.id, sets.length + 1),
+                      weight: last?.weight ?? '',
+                      reps: last?.reps ?? '',
+                    },
+                  ])
+                }}
+              >
+                + Add set
+              </button>
+            </section>
+          )
+        }}
+      </SortableExercises>
       <button
         type="button"
         className="btn self-start"

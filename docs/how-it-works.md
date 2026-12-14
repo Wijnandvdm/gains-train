@@ -12,7 +12,7 @@ Where the code, the exercise library and your data live, from building to runnin
 flowchart TB
   subgraph build["Building (on the VM)"]
     direction TB
-    WG["Workout Guide<br/>302 drawn exercises"] --> BX["scripts/fetch-exercises.sh<br/>+ build-exercises.mjs"]
+    WG["Workout Guide<br/>302 drawn exercises"] --> BX["scripts/fetch-exercises.sh<br/>+ make-exercise-library.mjs"]
     FED["free-exercise-db<br/>instructions, muscles"] --> BX
     MAP["scripts/exercise-map.json<br/>which is which"] --> BX
     EXTRA["scripts/exercise-extra.json<br/>148 undrawn exercises"] --> BX

@@ -4,7 +4,7 @@
 //                                                      or id → name, like exercise-extra.json),
 //                                                      e.g. exercises you're about to add
 // It also runs as a git hook when scripts/exercise-extra.json changes (.pre-commit-config.yaml),
-// and the library build checks every name (build-exercises.mjs).
+// and the library build checks every name (make-exercise-library.mjs).
 // Exits with 1 when a name breaks a rule (errors), 0 when there are only warnings.
 //
 // The standards (one name per exercise, the same words for the same thing):

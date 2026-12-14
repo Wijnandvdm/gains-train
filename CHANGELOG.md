@@ -8,6 +8,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Changed
+
+- One side at a time is now also there for Iso-Lateral DY Row, and for your own step-ups
+  however you write them ("Cable step up").
+- Progress charts follow your finger: slide it along the line and the numbers under the chart
+  go from point to point, instead of changing only on a tap.
+
 ## [1.9.0] - 2026-12-13
 
 ### Added
@@ -16,7 +23,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
   memory". Pick the routine day you did (filled in with what you did the time before) or start
   empty, and correct the sets. It counts like any workout: week goal, Gains Line, records and
   stamps, except the ones that need a time of day.
-- When editing a workout, "+ Add exercise" adds one you forgot.
+- When editing a workout, "+ Add exercise" adds one you forgot, and you can drag the exercises
+  into another order by their ≡ (when adding one from memory too).
 
 ## [1.8.0] - 2026-12-13
 

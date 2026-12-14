@@ -1,9 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { db } from '../data/db'
 import { DAY2_ROUTINE, LAST_DAY2, PULLDOWN, ROW, seedDevice, set, workout } from '../test/device'
-import { renderApp } from '../test/utils'
+import { layOutRows, renderApp } from '../test/utils'
 
 // LAST_DAY2 is on 15 Sept (rows 80×12, 80×10); this one, after the day we add, must not count.
 const LATER = workout({ id: 'later', performed_on: '2026-09-25' }, [
@@ -99,5 +99,62 @@ describe('editing a workout', () => {
     const saved = await db.workouts.get(LAST_DAY2.id)
     expect(saved!.exercise_ids).toEqual([ROW.id, PULLDOWN.id])
     expect(saved!.exercises[1]!.sets.map((s) => `${s.weight_kg}×${s.reps}`)).toEqual(['60×10'])
+  })
+})
+
+describe('changing the order of the exercises while adding or editing', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  /** Drag an exercise one place up by its ≡ (with the keyboard: Space, arrow up, Space). */
+  async function dragUp(user: ReturnType<typeof userEvent.setup>, name: string) {
+    layOutRows()
+    screen.getByRole('button', { name: `Move ${name}` }).focus()
+    await user.keyboard(' ')
+    await user.keyboard('{ArrowUp}')
+    await user.keyboard(' ')
+  }
+
+  it('saves a workout added from memory in the order you dragged', async () => {
+    await seedDevice({ routine: DAY2_ROUTINE, workouts: [LAST_DAY2] })
+    const user = userEvent.setup()
+    renderApp(`/history/new/${DAY}`)
+    await user.click(await screen.findByRole('button', { name: 'Day2 · Back & Triceps' }))
+    const pulldown = await screen.findByRole('region', { name: PULLDOWN.name })
+    await user.type(within(pulldown).getByRole('textbox', { name: 'Set 1 weight (kg)' }), '60')
+    await user.type(within(pulldown).getByRole('textbox', { name: 'Set 1 reps' }), '10')
+
+    await dragUp(user, PULLDOWN.name)
+    await waitFor(() =>
+      expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label'))).toEqual([
+        PULLDOWN.name,
+        ROW.name,
+      ]),
+    )
+    await user.click(screen.getByRole('button', { name: 'Save workout' }))
+
+    await waitFor(async () => {
+      const added = (await db.workouts.toArray()).find((w) => w.performed_on === DAY)
+      expect(added?.exercises.map((we) => we.exercise_id)).toEqual([PULLDOWN.id, ROW.id])
+    })
+  })
+
+  it('saves the new order of a past workout you edit', async () => {
+    const both = workout({ id: 'both' }, [
+      [ROW.id, [set('b1', 'we-r', 1, 80, 12)]],
+      [PULLDOWN.id, [set('b2', 'we-p', 1, 60, 10)]],
+    ])
+    await seedDevice({ workouts: [both] })
+    const user = userEvent.setup()
+    renderApp('/history/both')
+    await user.click(await screen.findByRole('button', { name: 'Edit' }))
+    await screen.findByRole('region', { name: PULLDOWN.name })
+
+    await dragUp(user, PULLDOWN.name)
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+    await screen.findByRole('button', { name: 'Edit' })
+    const saved = await db.workouts.get('both')
+    expect(saved!.exercises.map((we) => we.exercise_id)).toEqual([PULLDOWN.id, ROW.id])
+    expect(saved!.exercises.map((we) => we.position)).toEqual([1, 2])
   })
 })

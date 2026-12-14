@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { db, getStoredRoutine } from '../data/db'
 import { DAY2_ROUTINE, LAST_DAY2, PULLDOWN, ROW, seedDevice } from '../test/device'
 import { libraryExercise } from '../test/library'
-import { renderApp } from '../test/utils'
+import { layOutRows, renderApp } from '../test/utils'
 
 const CURL = libraryExercise('Barbell_Curl', 'Barbell Curl', { primary_muscles: ['biceps'] })
 const DAY = 'Day2 · Back & Triceps'
@@ -90,31 +90,6 @@ describe('changing a routine workout on the go', () => {
     expect(screen.getByRole('button', { name: `Move ${PULLDOWN.name}` })).toBeVisible()
   })
 })
-
-/**
- * jsdom doesn't lay out pages, so dragging has nowhere to go: give each draggable row a place,
- * one under the other in page order, so the keyboard can move it (Space, arrows, Space).
- */
-function layOutRows() {
-  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-    const rows = [...document.querySelectorAll('[aria-roledescription="sortable"]')].map(
-      (handle) => handle.closest('[style]') ?? handle,
-    )
-    const i = rows.findIndex((row) => row === this || row.contains(this))
-    const top = i < 0 ? 0 : i * 50
-    return {
-      x: 0,
-      y: top,
-      top,
-      left: 0,
-      width: 300,
-      height: i < 0 ? 0 : 40,
-      bottom: top + 40,
-      right: 300,
-      toJSON: () => ({}),
-    } as DOMRect
-  })
-}
 
 describe('changing the order before you start', () => {
   afterEach(() => vi.restoreAllMocks())

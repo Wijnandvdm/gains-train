@@ -61,8 +61,9 @@ export default function ProgressChart({ sessions }: { sessions: SessionPoint[] }
   const range = picked ?? defaultRange(choices)
   const shown = sessions.filter((p) => inRange(p.performed_on, range, today))
   const points = shown.map((p) => ({ ...p, time: parseLocalDate(p.performed_on).getTime() }))
-  // The point you tapped (or have the mouse on): its numbers show under the chart, with a link
-  // to its workout. A tap selects and doesn't open, since points sit close together on a phone.
+  // The point you tapped (or have the mouse or your finger on, as you slide along the line): its
+  // numbers show under the chart, with a link to its workout. A tap selects and doesn't open,
+  // since points sit close together on a phone.
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const selected = shown.find((p) => p.workout_id === selectedId)
   const select = (state: { isTooltipActive: boolean; activeTooltipIndex?: unknown }) => {
@@ -107,13 +108,15 @@ export default function ProgressChart({ sessions }: { sessions: SessionPoint[] }
       )}
       <figcaption className="text-sm font-medium">{title}</figcaption>
 
-      <div className="h-56 [&_*:focus]:outline-none" aria-hidden="true">
+      {/* touch-pan-y: sliding a finger sideways follows the points; up and down still scrolls. */}
+      <div className="h-56 touch-pan-y [&_*:focus]:outline-none" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={points}
             margin={{ top: 8, right: 12, bottom: 0, left: 0 }}
             onClick={select}
             onMouseMove={select}
+            onTouchMove={select}
           >
             <CartesianGrid stroke="var(--chart-grid)" strokeWidth={1} vertical={false} />
             <XAxis

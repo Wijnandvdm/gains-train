@@ -24,11 +24,13 @@ export const SIDE_ORDER_LABELS: Record<SideOrder, string> = {
 }
 
 /**
- * "Single-Arm …" and "Single-Leg …", and those that are one side at a time without saying so.
- * Not walking lunges (they alternate as you walk) nor tricep kickbacks (two dumbbells).
+ * "Single-Arm …" and "Single-Leg …", iso-lateral machines (each arm its own handle), and those
+ * that are one side at a time without saying so. Not walking lunges (they alternate as you
+ * walk) nor tricep kickbacks (two dumbbells). Any capitals, and step-ups with or without the
+ * dash, for your own exercises' names too ("Cable step up").
  */
 const ONE_SIDED =
-  /^Single-(Arm|Leg) |Split Squat|(?<!Walking )Lunge|Step-Up|Pistol Squat|Concentration Curl|Glute Kickback|^(Banded|Cable) Kickback/
+  /^Single-(Arm|Leg) |^Iso-Lateral |Split Squat|(?<!Walking )Lunge|Step[- ]?Up|Pistol Squat|Concentration Curl|Glute Kickback|^(Banded|Cable) Kickback/i
 
 export const isOneSided = (exercise: Pick<ExerciseSummary, 'name'>) => ONE_SIDED.test(exercise.name)
 

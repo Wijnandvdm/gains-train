@@ -36,6 +36,19 @@
 #                  when (APK) or which version (bundle) and from which commit it was built,
 #                  e.g. gains-train-2026-09-26-1432-8d49cd4.apk, gains-train-1.0.0-8d49cd4.aab
 #                  ("-dirty": uncommitted changes, or built from another branch than main).
+#   8. Upload      a bundle (not a dirty one) can go straight to Google Play when you say so:
+#                  a draft release on closed testing, to check and send for review in the Play
+#                  Console. See "Uploading to Google Play" below.
+#
+# Uploading to Google Play: a draft release named after the version, on the track in
+# $PLAY_TRACK (default "alpha", Play's name for closed testing), with the version's section of
+# CHANGELOG.md as its notes ("What's new"; over Play's 500 characters, it asks for shorter
+# ones). It needs (besides curl, openssl and jq: sudo apt install jq) a Google Cloud service
+# account's JSON key at ~/.config/gains-train/play-upload.json (or the path in
+# $PLAY_UPLOAD_KEY; chmod 600 it, never in the repo). In Play Console (Users and permissions)
+# the service account has, for Gains Train only: release to production, release to testing
+# tracks, and view app information. Try the key without building:
+#   scripts/build-app.sh --check-upload     (lists the app's tracks; changes nothing in Play)
 #
 # Install on your phone: copy the APK over USB ("File transfer") and open it there; allow
 # "Install unknown apps" for your file manager once. Installing a newer build over it keeps
@@ -52,10 +65,12 @@
 set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
+check_upload=false
 case "${1:-}" in
   "") release=true ;;
   --apk) release=false ;;
-  *) echo "Usage: scripts/build-app.sh [--apk]" >&2 && exit 1 ;;
+  --check-upload) check_upload=true ;;
+  *) echo "Usage: scripts/build-app.sh [--apk | --check-upload]" >&2 && exit 1 ;;
 esac
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/android-sdk}"
 # The command-line tools version to install when there's no SDK yet (developer.android.com/studio).
@@ -66,6 +81,96 @@ fail() {
   printf '\033[1;31m✗ %s\033[0m\n' "$*" >&2
   exit 1
 }
+
+# --- Google Play (step 8): its publishing API, with curl, openssl and jq ---------------------
+play_key="${PLAY_UPLOAD_KEY:-$HOME/.config/gains-train/play-upload.json}"
+play_track="${PLAY_TRACK:-alpha}"
+play_api="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/io.github.wijnandvdm.gainstrain"
+play_upload_api="${play_api/androidpublisher\/v3/upload/androidpublisher/v3}"
+
+base64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+
+# Signs in as the service account: a JWT signed with its key, traded for an access token.
+play_sign_in() {
+  command -v jq >/dev/null || fail "jq is needed to upload to Google Play: sudo apt install jq"
+  [ -f "$play_key" ] || fail "No Google Play key at $play_key: see the top of this script"
+  local header claims signature
+  header="$(printf '{"alg":"RS256","typ":"JWT"}' | base64url)"
+  claims="$(jq -c --argjson now "$(date +%s)" '{
+    iss: .client_email, aud: .token_uri, iat: $now, exp: ($now + 3600),
+    scope: "https://www.googleapis.com/auth/androidpublisher"}' "$play_key" | base64url)"
+  signature="$(printf '%s.%s' "$header" "$claims" |
+    openssl dgst -sha256 -sign <(jq -r .private_key "$play_key") | base64url)"
+  play_token="$(play_call POST "$(jq -r .token_uri "$play_key")" \
+    --data-urlencode grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer \
+    --data-urlencode "assertion=$header.$claims.$signature" | jq -r .access_token)"
+}
+
+# One request (<method> <url> [curl options]): prints the reply, or stops with Google's message.
+play_call() {
+  local method="$1" url="$2" reply status
+  shift 2
+  reply="$(curl -sS -w '\n%{http_code}' -X "$method" ${play_token:+-H "Authorization: Bearer $play_token"} "$@" "$url")" ||
+    fail "Couldn't reach Google Play (offline?)"
+  status="${reply##*$'\n'}"
+  reply="${reply%$'\n'*}"
+  if [ "$status" -ge 300 ]; then
+    fail "Google Play said ($status): $(jq -r '.error.message? // .error_description? // .' <<<"$reply" 2>/dev/null || echo "$reply")"
+  fi
+  printf '%s' "$reply"
+}
+
+# A new edit (nothing changes in Play until it's committed), with the app's tracks listed.
+play_open_edit() {
+  play_edit="$play_api/edits/$(play_call POST "$play_api/edits" | jq -r .id)"
+  play_tracks="$(play_call GET "$play_edit/tracks" | jq -r '[.tracks[].track] | join(", ")')"
+}
+
+# The version's section of CHANGELOG.md as plain text: "Added:", then "• …" per item.
+changelog_notes() { # <version>
+  awk -v head="## [$1]" '
+    index($0, head) == 1 { inside = 1; next }
+    inside && /^## \[/ { exit }
+    !inside || /^[[:space:]]*$/ { next }
+    /^### / { line[++n] = substr($0, 5) ":"; next }
+    /^- / { line[++n] = "• " substr($0, 3); next }
+    n { sub(/^[[:space:]]+/, ""); line[n] = line[n] " " $0 }
+    END { for (i = 1; i <= n; i++) printf "%s%s", line[i], (i < n ? "\n" : "") }
+  ' CHANGELOG.md
+}
+
+# Uploads the bundle as a draft release on $play_track.
+play_upload() { # <bundle> <version>
+  local notes version_code
+  notes="$(changelog_notes "$2")"
+  [ -n "$notes" ] || fail "CHANGELOG.md has no section for $2"
+  while [ "${#notes}" -gt 500 ]; do
+    printf '\nThe release notes from CHANGELOG.md (%s of max 500 characters):\n\n%s\n\n' "${#notes}" "$notes"
+    read -r -p "Shorter notes for Google Play (one line; empty: don't upload): " notes
+    [ -n "$notes" ] || return 0
+  done
+  say "Uploading to Google Play: $2, a draft on \"$play_track\""
+  play_sign_in
+  play_open_edit
+  [[ ", $play_tracks, " == *", $play_track, "* ]] ||
+    fail "No track \"$play_track\" (set PLAY_TRACK). The app's tracks: $play_tracks"
+  version_code="$(play_call POST "${play_edit/$play_api/$play_upload_api}/bundles?uploadType=media" \
+    -H "Content-Type: application/octet-stream" --data-binary "@$1" | jq -r .versionCode)"
+  play_call PUT "$play_edit/tracks/$play_track" -H "Content-Type: application/json" \
+    --data "$(jq -n --arg track "$play_track" --arg name "$2" --arg code "$version_code" \
+      --arg notes "$notes" '{track: $track, releases: [{name: $name, versionCodes: [$code],
+        status: "draft", releaseNotes: [{language: "en-US", text: $notes}]}]}')" >/dev/null
+  play_call POST "$play_edit:commit" >/dev/null
+  say "Uploaded: $2 (code $version_code) is a draft on \"$play_track\". Check it in Play Console (Test and release) and send it for review there."
+}
+
+if $check_upload; then
+  play_sign_in
+  play_open_edit
+  play_call DELETE "$play_edit" >/dev/null # nothing changes in Play
+  say "The Google Play key works. The app's tracks: $play_tracks (uploads go to \"$play_track\")"
+  exit 0
+fi
 
 # 0. Branch: builds come from main; on another one, you choose.
 off_main=false
@@ -187,3 +292,13 @@ if [ -n "$(git status --porcelain)" ] || $off_main; then commit="$commit-dirty";
 copy="$versions/$name-$commit.${built##*.}"
 cp "$built" "$copy"
 say "Copy: $copy"
+
+# 8. Upload to Google Play (only a clean bundle, and only when you say so)
+if $release && [ -t 0 ] && [ -f "$play_key" ]; then
+  if [[ "$commit" == *-dirty ]]; then
+    echo "Not offering to upload to Google Play: this is a dirty build."
+  else
+    read -r -p "Upload to Google Play (a draft on \"$play_track\")? [y/N] " upload
+    if [[ "$upload" == [yY]* ]]; then play_upload "$built" "$version"; fi
+  fi
+fi
