@@ -16,8 +16,8 @@
 #   → frontend/android/app/build/outputs/apk/debug/gains-train.apk
 #
 # Builds come from main. On another branch it asks first: switch to main and build, build the
-# branch anyway (a "dirty" build, marked so in its copy's name), or stop. Main is pulled first,
-# for the version bumps the release workflow commits there.
+# branch anyway (a "dirty" build, which isn't uploaded to Google Play), or stop. Main is pulled
+# first, for the version bumps the release workflow commits there.
 #
 # The same app as the web version, wrapped with Capacitor (capacitorjs.com). The APK has
 # everything inside (the exercise drawings too), so it works fully offline. The script checks
@@ -32,18 +32,15 @@
 #                  frontend/android/variables.gradle). Gradle fetches the build tools itself.
 #   6. Build       the web app, copied into the Android project (cap sync), then packaged by
 #                  Gradle.
-#   7. Keep a copy every build is also kept in ~/repos/apk_versions (or $APK_DIR), named after
-#                  when (APK) or which version (bundle) and from which commit it was built,
-#                  e.g. gains-train-2026-09-26-1432-8d49cd4.apk, gains-train-1.0.0-8d49cd4.aab
-#                  ("-dirty": uncommitted changes, or built from another branch than main).
-#   8. Upload      a bundle (not a dirty one) can go straight to Google Play when you say so:
-#                  a draft release on closed testing, to check and send for review in the Play
-#                  Console. See "Uploading to Google Play" below.
+#   7. Upload      a bundle goes straight to Google Play, for your testers; not a dirty one
+#                  (uncommitted changes, or built from another branch than main), and only
+#                  when the key is there. See "Uploading to Google Play" below.
 #
-# Uploading to Google Play: a draft release named after the version, on the track in
-# $PLAY_TRACK (default "alpha", Play's name for closed testing), with the version's section of
-# CHANGELOG.md as its notes ("What's new"; over Play's 500 characters, it asks for shorter
-# ones). It needs (besides curl, openssl and jq: sudo apt install jq) a Google Cloud service
+# Uploading to Google Play: a release named after the version, rolled out to everyone on the
+# track in $PLAY_TRACK (default "alpha", Play's name for closed testing) and sent to Google's
+# review: once approved, your testers get it, with nothing left to do in Play Console (as long
+# as "Managed publishing" is off there). Its notes ("What's new") are the version's section of
+# CHANGELOG.md: as many whole items as fit in Play's 500 characters. It needs (besides curl, openssl and jq: sudo apt install jq) a Google Cloud service
 # account's JSON key at ~/.config/gains-train/play-upload.json (or the path in
 # $PLAY_UPLOAD_KEY; chmod 600 it, never in the repo). In Play Console (Users and permissions)
 # the service account has, for Gains Train only: release to production, release to testing
@@ -82,7 +79,7 @@ fail() {
   exit 1
 }
 
-# --- Google Play (step 8): its publishing API, with curl, openssl and jq ---------------------
+# --- Google Play (step 7): its publishing API, with curl, openssl and jq ---------------------
 play_key="${PLAY_UPLOAD_KEY:-$HOME/.config/gains-train/play-upload.json}"
 play_track="${PLAY_TRACK:-alpha}"
 play_api="https://androidpublisher.googleapis.com/androidpublisher/v3/applications/io.github.wijnandvdm.gainstrain"
@@ -139,17 +136,35 @@ changelog_notes() { # <version>
   ' CHANGELOG.md
 }
 
-# Uploads the bundle as a draft release on $play_track.
+# Notes that fit in Play's 500 characters: the lines that fit, whole ("Added:" only with an
+# item under it); just the first item, cut short, when even that one is too long.
+fit_notes() { # <notes>
+  local line fitted="" next
+  while IFS= read -r line; do
+    next="${fitted:+$fitted$'\n'}$line"
+    [ "${#next}" -le 500 ] || break
+    fitted="$next"
+  done <<<"$1"
+  while [[ "$fitted" == *: && "${fitted##*$'\n'}" != "• "* ]]; do
+    [[ "$fitted" == *$'\n'* ]] && fitted="${fitted%$'\n'*}" || fitted=""
+  done
+  if [ -z "$fitted" ]; then
+    fitted="${1:0:499}"
+    fitted="${fitted% *}…"
+  fi
+  printf '%s' "$fitted"
+}
+
+# Uploads the bundle as a release for everyone on $play_track, and sends it for review.
 play_upload() { # <bundle> <version>
   local notes version_code
   notes="$(changelog_notes "$2")"
   [ -n "$notes" ] || fail "CHANGELOG.md has no section for $2"
-  while [ "${#notes}" -gt 500 ]; do
-    printf '\nThe release notes from CHANGELOG.md (%s of max 500 characters):\n\n%s\n\n' "${#notes}" "$notes"
-    read -r -p "Shorter notes for Google Play (one line; empty: don't upload): " notes
-    [ -n "$notes" ] || return 0
-  done
-  say "Uploading to Google Play: $2, a draft on \"$play_track\""
+  if [ "${#notes}" -gt 500 ]; then
+    notes="$(fit_notes "$notes")"
+    echo "The release notes are too long for Google Play: only the items that fit go along."
+  fi
+  say "Uploading to Google Play: $2, for everyone on \"$play_track\""
   play_sign_in
   play_open_edit
   [[ ", $play_tracks, " == *", $play_track, "* ]] ||
@@ -159,9 +174,9 @@ play_upload() { # <bundle> <version>
   play_call PUT "$play_edit/tracks/$play_track" -H "Content-Type: application/json" \
     --data "$(jq -n --arg track "$play_track" --arg name "$2" --arg code "$version_code" \
       --arg notes "$notes" '{track: $track, releases: [{name: $name, versionCodes: [$code],
-        status: "draft", releaseNotes: [{language: "en-US", text: $notes}]}]}')" >/dev/null
+        status: "completed", releaseNotes: [{language: "en-US", text: $notes}]}]}')" >/dev/null
   play_call POST "$play_edit:commit" >/dev/null
-  say "Uploaded: $2 (code $version_code) is a draft on \"$play_track\". Check it in Play Console (Test and release) and send it for review there."
+  say "Uploaded: $2 (code $version_code) is sent to Google's review; once approved, it's out on \"$play_track\". (Play Console → Publishing overview shows where it is.)"
 }
 
 if $check_upload; then
@@ -271,7 +286,6 @@ if $release; then
   manifest="$(find frontend/android/app/build/intermediates/bundle_manifest/release -name AndroidManifest.xml)"
   [ -n "$manifest" ] || fail "The bundle's manifest wasn't found to check its permissions (a Gradle update moved it?)"
   no_internet cat "$manifest"
-  name="gains-train-$version"
 else
   say "Building the APK"
   gradle assembleDebug
@@ -280,25 +294,16 @@ else
   mv "$out/app-debug.apk" "$built"
   aapt2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)"
   no_internet "$aapt2" dump permissions "$built"
-  name="gains-train-$(date +%Y-%m-%d-%H%M)"
 fi
 say "Done: $built ($(du -h "$built" | cut -f1))"
 
-# 7. Keep a copy
-versions="${APK_DIR:-$HOME/repos/apk_versions}"
-mkdir -p "$versions"
-commit="$(git rev-parse --short HEAD)"
-if [ -n "$(git status --porcelain)" ] || $off_main; then commit="$commit-dirty"; fi
-copy="$versions/$name-$commit.${built##*.}"
-cp "$built" "$copy"
-say "Copy: $copy"
-
-# 8. Upload to Google Play (only a clean bundle, and only when you say so)
-if $release && [ -t 0 ] && [ -f "$play_key" ]; then
-  if [[ "$commit" == *-dirty ]]; then
-    echo "Not offering to upload to Google Play: this is a dirty build."
+# 7. Upload to Google Play (a clean bundle, when the key is there)
+if $release; then
+  if [ -n "$(git status --porcelain)" ] || $off_main; then
+    echo "Not uploading to Google Play: this is a dirty build."
+  elif [ ! -f "$play_key" ]; then
+    echo "Not uploading to Google Play: no key at $play_key (see the top of this script)."
   else
-    read -r -p "Upload to Google Play (a draft on \"$play_track\")? [y/N] " upload
-    if [[ "$upload" == [yY]* ]]; then play_upload "$built" "$version"; fi
+    play_upload "$built" "$version"
   fi
 fi
