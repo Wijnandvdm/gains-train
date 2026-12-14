@@ -12,6 +12,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 - One side at a time is now also there for Iso-Lateral DY Row, and for your own step-ups
   however you write them ("Cable step up").
+- Progress charts follow your finger: slide it along the line and the numbers under the chart
+  go from point to point, instead of changing only on a tap.
 
 ## [1.9.0] - 2026-12-13
 
