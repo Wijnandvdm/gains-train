@@ -54,6 +54,8 @@ export function SetRow({ set, label, previous, prs, onNote, onSave, onDelete }: 
     >
       <button
         type="button"
+        // A drop set stays one (it's not a warm-up): its label just shows which set it's from.
+        disabled={set.is_drop}
         onClick={() => onSave({ ...set, is_warmup: !set.is_warmup })}
         className={`rounded-md py-1.5 text-sm font-semibold ${
           set.is_warmup ? 'text-ticket-900 dark:text-ticket-400' : 'text-neutral-500'

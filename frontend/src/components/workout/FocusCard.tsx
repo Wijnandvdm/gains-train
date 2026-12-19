@@ -11,6 +11,7 @@ import { MachineSettings } from '../MachineSettings'
 import { useExerciseStats } from '../../stats'
 import { NoteIconButton, NoteSheet } from './SetNote'
 import { dayAndExercise, EXERCISE } from '../../workout/noteTargets'
+import { setLabels } from '../../workout/sets'
 
 type KeepAnswer = 'yes' | 'no' | 'always' | 'never'
 
@@ -25,6 +26,10 @@ type Props = {
   onExerciseNote: (note: string | null) => void
   /** You changed the weight on the set before: keep it for the rest of the sets? */
   askKeep?: { weight: number; onAnswer: (answer: KeepAnswer) => void } | null
+  /** This card is a drop set (label "2↓"), not a planned set; onCancel goes back. */
+  drop?: { label: string; onCancel: () => void }
+  /** The set you just did can get a drop set: the button to start one. */
+  offerDrop?: { label: string; onClick: () => void } | null
 }
 
 const toText = weightInputText
@@ -42,6 +47,8 @@ export function FocusCard({
   exerciseNote,
   onDayNote,
   onExerciseNote,
+  drop,
+  offerDrop,
 }: Props) {
   const { exercise } = next.item
   const { side } = next
@@ -101,20 +108,26 @@ export function FocusCard({
           {/* One side at a time: the set on this side, and which side ("2/3 Left"). */}
           <div
             aria-label={
-              side
-                ? `Set ${side.number} of ${side.of}, ${SIDE_NAMES[side.side].toLowerCase()}`
-                : `Set ${next.setNumber} of ${next.plannedSets}`
+              drop
+                ? `Drop set ${drop.label}`
+                : side
+                  ? `Set ${side.number} of ${side.of}, ${SIDE_NAMES[side.side].toLowerCase()}`
+                  : `Set ${next.setNumber} of ${next.plannedSets}`
             }
             className="flex shrink-0 flex-col items-center rounded-xl bg-train-600 px-3 py-1 text-white"
           >
             <span aria-hidden="true" className="text-2xl leading-tight font-bold tabular-nums">
-              {side ? `${side.number}/${side.of}` : `${next.setNumber}/${next.plannedSets}`}
+              {drop
+                ? drop.label
+                : side
+                  ? `${side.number}/${side.of}`
+                  : `${next.setNumber}/${next.plannedSets}`}
             </span>
             <span
               aria-hidden="true"
               className="text-[10px] font-semibold tracking-widest uppercase"
             >
-              {side ? SIDE_NAMES[side.side] : 'Set'}
+              {drop ? 'Drop' : side ? SIDE_NAMES[side.side] : 'Set'}
             </span>
           </div>
           <div className="flex items-center">
@@ -146,8 +159,8 @@ export function FocusCard({
               ),
               {
                 id: 'set',
-                label: `Only set ${next.setNumber}`,
-                what: `set ${next.setNumber} · ${exercise.name}`,
+                label: `Only set ${drop?.label ?? next.setNumber}`,
+                what: `set ${drop?.label ?? next.setNumber} · ${exercise.name}`,
                 note,
                 onChange: setNote,
               },
@@ -215,7 +228,25 @@ export function FocusCard({
       >
         ✓ Done
       </button>
-      {onSkipExercise && (
+      {offerDrop && !drop && (
+        <button
+          type="button"
+          onClick={offerDrop.onClick}
+          className="-mt-1 self-center text-sm font-medium text-train-700 dark:text-train-500"
+        >
+          {offerDrop.label}
+        </button>
+      )}
+      {drop && (
+        <button
+          type="button"
+          onClick={drop.onCancel}
+          className="-mt-2 text-sm text-neutral-500 hover:text-neutral-800 dark:hover:text-neutral-200"
+        >
+          No drop set after all
+        </button>
+      )}
+      {onSkipExercise && !drop && (
         <button
           type="button"
           onClick={onSkipExercise}
@@ -329,7 +360,14 @@ type Best = Pick<SetRecord, 'weight_kg' | 'reps'> & { workout_id: string | null 
 function heaviest(record: SetRecord | undefined, today: WorkoutSet[]): Best | undefined {
   let best: Best | undefined = record
   for (const s of today) {
-    if (!s.completed_at || s.is_warmup || s.weight_kg === null || s.reps === null || s.reps < 1)
+    if (
+      !s.completed_at ||
+      s.is_warmup ||
+      s.is_drop ||
+      s.weight_kg === null ||
+      s.reps === null ||
+      s.reps < 1
+    )
       continue
     if (
       !best ||
@@ -349,12 +387,11 @@ function lastTimeNotes(
   sets: WorkoutSet[],
   onExercise: string | null | undefined,
 ): { label: string; text: string }[] {
-  let work = 0
+  const labels = setLabels(sets)
   return [
     ...(onExercise?.trim() ? [{ label: '', text: onExercise.trim() }] : []),
-    ...sets.flatMap((s) => {
-      const label = s.is_warmup ? 'W' : String(++work)
-      return s.notes?.trim() ? [{ label, text: s.notes.trim() }] : []
-    }),
+    ...sets.flatMap((s, i) =>
+      s.notes?.trim() ? [{ label: labels[i]!, text: s.notes.trim() }] : [],
+    ),
   ]
 }

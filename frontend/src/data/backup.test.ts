@@ -65,6 +65,19 @@ async function someData() {
     completed_at: '2026-09-25T18:30:00Z',
     side: 'L',
   })
+  // A drop set after it.
+  await saveSet(id, {
+    id: 's4',
+    workout_exercise_id: split,
+    position: 2,
+    weight_kg: 16,
+    reps: 6,
+    is_warmup: false,
+    notes: null,
+    completed_at: '2026-09-25T18:31:00Z',
+    side: 'L',
+    is_drop: true,
+  })
   await finishWorkout(id, '2026-09-25T19:00:00Z')
   await db.customExercises.add({
     ...libraryExercise('custom-1', 'Bulgarian Split Squat', {
@@ -78,6 +91,8 @@ async function someData() {
   await db.dumbbellModes.add({ exercise_id: 'Hack_Squat', mode: 'total' })
   await db.dumbbellModes.add({ exercise_id: 'Barbell_Full_Squat', mode: 'side', bar_kg: 15 })
   await db.sideOrders.add({ exercise_id: 'custom-1', order: 'RRLL' })
+  await db.dropSetChoices.add({ exercise_id: 'custom-1', on: false })
+  await db.dropSetChoices.add({ exercise_id: 'Hack_Squat', on: true })
   await db.machineSettings.add({
     exercise_id: 'Hack_Squat',
     settings: [
@@ -96,6 +111,7 @@ async function someData() {
     setup_completed_at: '2026-09-01T00:00:00Z',
     default_rest_seconds: 120,
     depot_weeks: ['2026-08-03', '2026-08-10'],
+    drop_sets: 'picked',
   })
 }
 
@@ -106,6 +122,7 @@ const everything = async () => ({
   machine: await db.machineSettings.toArray(),
   dumbbells: await db.dumbbellModes.toArray(),
   sides: await db.sideOrders.toArray(),
+  drops: await db.dropSetChoices.toArray(),
   routine: await getStoredRoutine(),
   settings: { ...(await getSettings()), last_backup_at: null, backup_reminded_at: null },
 })
@@ -130,6 +147,7 @@ describe('backups', () => {
     const files = unzipSync(saved()[1] as Uint8Array)
     expect(Object.keys(files).sort()).toEqual([
       'custom-exercises.csv',
+      'drop-sets.csv',
       'dumbbells.csv',
       'machine-settings.csv',
       'rest-times.csv',
@@ -143,8 +161,8 @@ describe('backups', () => {
     const workouts = strFromU8(files['workouts.csv']!)
       .replace(/^\uFEFF/, '')
       .split('\r\n')
-    expect(workouts[0]).toMatch(/^date,workout,exercise,set,weight_kg,reps,side,warm_up,/)
-    expect(workouts[1]).toMatch(/^2026-09-25,"Day1 · Legs, ""heavy""",Hack Squat,1,62.5,8,,no,/)
+    expect(workouts[0]).toMatch(/^date,workout,exercise,set,weight_kg,reps,side,warm_up,drop,/)
+    expect(workouts[1]).toMatch(/^2026-09-25,"Day1 · Legs, ""heavy""",Hack Squat,1,62.5,8,,no,no,/)
   })
 
   it('still imports backups from before machine settings', async () => {

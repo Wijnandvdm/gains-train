@@ -4,7 +4,8 @@
  *
  * The file is a zip of CSV tables, so every part opens in a spreadsheet:
  *   workouts.csv          one row per set (readable columns first, ids last); a set's side
- *                         (L or R) for exercises done one side at a time (since 4)
+ *                         (L or R) for exercises done one side at a time (since 4), and
+ *                         whether it's a drop set (since 5)
  *   routine.csv           one row per exercise in each routine day
  *   custom-exercises.csv  your own exercises
  *   rest-times.csv        your rest time per exercise
@@ -12,6 +13,7 @@
  *   dumbbells.csv         what the weight you log means per dumbbell or barbell exercise, as
  *                         you chose it, with the bar's weight for barbells (since 3)
  *   sides.csv             the order of the sides, per exercise done one side at a time (since 4)
+ *   drop-sets.csv         drop sets on or off, per exercise you chose for (since 5)
  *   settings.csv          your settings, plus the file's format, version and date
  */
 import { readCsv, toCsv } from '../lib/csv'
@@ -27,6 +29,7 @@ import {
 } from './db'
 import { WEIGHT_MODES, type WeightChoice, type WeightMode } from './weightModes'
 import { SIDE_ORDERS, type SideChoice, type SideOrder } from './sides'
+import type { DropSetChoice } from './dropSets'
 import { loadLibrary } from './library'
 import { syncWithLibrary } from './migrate'
 import type {
@@ -38,7 +41,7 @@ import type {
 } from './types'
 
 const BACKUP_FORMAT = 'gains-train-backup'
-const BACKUP_VERSION = 4
+const BACKUP_VERSION = 5
 /** What the import file picker accepts: backups (.zip). */
 export const BACKUP_FILE_TYPES = '.zip,application/zip'
 /** Reminder choices in months (0 = never). */
@@ -57,6 +60,8 @@ export type Backup = {
   dumbbell_modes: WeightChoice[]
   /** Since version 4; older backups have none. */
   side_orders: SideChoice[]
+  /** Since version 5; older backups have none. */
+  drop_set_choices: DropSetChoice[]
   routine: StoredRoutine | null
   settings: Settings
 }
@@ -74,6 +79,7 @@ async function createBackup(now = new Date()): Promise<Backup> {
     machine_settings: await db.machineSettings.toArray(),
     dumbbell_modes: await db.dumbbellModes.toArray(),
     side_orders: await db.sideOrders.toArray(),
+    drop_set_choices: await db.dropSetChoices.toArray(),
     routine: await getStoredRoutine(),
     settings: await getSettings(),
   }
@@ -110,6 +116,7 @@ const WORKOUT_COLUMNS = [
   'reps',
   'side',
   'warm_up',
+  'drop',
   'set_notes',
   'done_at',
   'status',
@@ -141,6 +148,7 @@ const REST_COLUMNS = ['exercise', 'rest_seconds', 'exercise_id']
 const MACHINE_COLUMNS = ['exercise', 'setting', 'value', 'exercise_id']
 const DUMBBELL_COLUMNS = ['exercise', 'dumbbells', 'bar_kg', 'exercise_id']
 const SIDES_COLUMNS = ['exercise', 'sides', 'exercise_id']
+const DROP_SETS_COLUMNS = ['exercise', 'drop_sets', 'exercise_id']
 const SETTINGS_COLUMNS = ['setting', 'value']
 
 const text = (v: string | number | null | undefined) =>
@@ -185,6 +193,7 @@ async function backupToZip(backup: Backup): Promise<Uint8Array> {
         reps: text(s.reps),
         side: text(s.side),
         warm_up: yesNo(s.is_warmup),
+        drop: yesNo(!!s.is_drop),
         set_notes: text(s.notes),
         done_at: text(s.completed_at),
         set_id: s.id,
@@ -242,6 +251,11 @@ async function backupToZip(backup: Backup): Promise<Uint8Array> {
     sides: d.order,
     exercise_id: d.exercise_id,
   }))
+  const dropSets = backup.drop_set_choices.map((d) => ({
+    exercise: nameOf(d.exercise_id),
+    drop_sets: yesNo(d.on),
+    exercise_id: d.exercise_id,
+  }))
 
   const s = backup.settings
   const settings = Object.entries({
@@ -256,6 +270,7 @@ async function backupToZip(backup: Backup): Promise<Uint8Array> {
     weekly_target: text(s.weekly_target),
     depot_weeks: s.depot_weeks.join(LIST),
     backup_reminder_months: text(s.backup_reminder_months),
+    drop_sets: s.drop_sets,
   }).map(([setting, value]) => ({ setting, value }))
 
   return zipSync({
@@ -266,6 +281,7 @@ async function backupToZip(backup: Backup): Promise<Uint8Array> {
     'machine-settings.csv': strToU8(toCsv(MACHINE_COLUMNS, machine)),
     'dumbbells.csv': strToU8(toCsv(DUMBBELL_COLUMNS, dumbbells)),
     'sides.csv': strToU8(toCsv(SIDES_COLUMNS, sides)),
+    'drop-sets.csv': strToU8(toCsv(DROP_SETS_COLUMNS, dropSets)),
     'settings.csv': strToU8(toCsv(SETTINGS_COLUMNS, settings)),
   })
 }
@@ -369,6 +385,7 @@ async function zipToBackup(bytes: Uint8Array): Promise<Backup> {
       notes: orNull(r.set_notes),
       completed_at: orNull(r.done_at),
       ...((r.side === 'L' || r.side === 'R') && { side: r.side }),
+      ...(r.drop === 'yes' && { is_drop: true }),
     })
   }
 
@@ -439,6 +456,13 @@ async function zipToBackup(bytes: Uint8Array): Promise<Backup> {
       )
     : []
 
+  const drop_set_choices: DropSetChoice[] = files['drop-sets.csv']
+    ? table(files, 'drop-sets.csv', ['exercise_id'], strFromU8).map((r) => ({
+        exercise_id: r.exercise_id!,
+        on: r.drop_sets === 'yes',
+      }))
+    : []
+
   return {
     format: BACKUP_FORMAT,
     version,
@@ -449,6 +473,7 @@ async function zipToBackup(bytes: Uint8Array): Promise<Backup> {
     machine_settings: [...machine.values()],
     dumbbell_modes,
     side_orders,
+    drop_set_choices,
     routine: days.size ? { days: [...days.values()] } : null,
     settings: {
       ...DEFAULT_SETTINGS,
@@ -467,6 +492,8 @@ async function zipToBackup(bytes: Uint8Array): Promise<Backup> {
       backup_reminder_months:
         num(setting.backup_reminder_months, 'backup_reminder_months') ??
         DEFAULT_SETTINGS.backup_reminder_months,
+      drop_sets:
+        setting.drop_sets === 'picked' || setting.drop_sets === 'all' ? setting.drop_sets : 'off',
     },
   }
 }
@@ -490,6 +517,7 @@ export async function restoreBackup(backup: Backup): Promise<Backup> {
     db.machineSettings,
     db.dumbbellModes,
     db.sideOrders,
+    db.dropSetChoices,
     db.kv,
   ]
   await db.transaction('rw', tables, async () => {
@@ -500,6 +528,7 @@ export async function restoreBackup(backup: Backup): Promise<Backup> {
     await db.machineSettings.bulkAdd(backup.machine_settings)
     await db.dumbbellModes.bulkAdd(backup.dumbbell_modes)
     await db.sideOrders.bulkAdd(backup.side_orders)
+    await db.dropSetChoices.bulkAdd(backup.drop_set_choices)
     if (backup.routine) await db.kv.put({ key: 'routine', value: backup.routine })
     // The backup you restore from counts as your last backup.
     await db.kv.put({

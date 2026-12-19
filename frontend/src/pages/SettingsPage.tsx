@@ -13,7 +13,7 @@ import {
 } from '../data/backup'
 import { WEEKLY_TARGETS } from '../data/line'
 import { DEFAULT_SETTINGS } from '../data/db'
-import type { ThemeChoice, WeightChange } from '../data/types'
+import type { DropSets, ThemeChoice, WeightChange } from '../data/types'
 import { formatClock, formatDay, plural } from '../lib/format'
 import { REST_CHOICES } from '../lib/rest'
 import { useGainsLine } from '../line'
@@ -86,6 +86,7 @@ export function SettingsPage() {
           Keep it: the rest of the exercise's sets start at the new weight. Don't keep it: they stay
           as planned, from last time.
         </p>
+        <DropSetsChoice mode={settings?.drop_sets ?? DEFAULT_SETTINGS.drop_sets} />
       </Card>
 
       <Card title="Weekly goal">
@@ -179,6 +180,53 @@ function ThemePicker({ choice }: { choice: ThemeChoice }) {
         </button>
       ))}
     </div>
+  )
+}
+
+/** Drop sets: a switch, then (when on) for which exercises: the ones you pick, or all. */
+function DropSetsChoice({ mode }: { mode: DropSets }) {
+  const options: { mode: DropSets; label: string; detail: string }[] = [
+    {
+      mode: 'picked',
+      label: 'Only on exercises I pick',
+      detail: 'Switch them on in an exercise’s advanced settings.',
+    },
+    {
+      mode: 'all',
+      label: 'On every exercise',
+      detail: 'Switch them off in an exercise’s advanced settings.',
+    },
+  ]
+  return (
+    <>
+      <Switch
+        label="Offer drop sets"
+        checked={mode !== 'off'}
+        onChange={(on) => void updateSettings({ drop_sets: on ? 'picked' : 'off' })}
+      />
+      {mode !== 'off' && (
+        <div role="radiogroup" aria-label="Drop sets on" className="flex flex-col gap-1.5">
+          {options.map((o) => (
+            <label key={o.mode} className="flex items-start gap-2 text-sm">
+              <input
+                type="radio"
+                name="drop-sets"
+                checked={mode === o.mode}
+                onChange={() => void updateSettings({ drop_sets: o.mode })}
+                className="mt-0.5 accent-train-600"
+              />
+              <span>
+                <span className="font-medium">{o.label}</span>
+                <span className="text-neutral-500"> {o.detail}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      )}
+      <p className="text-sm text-neutral-500">
+        After a set, “↓ Drop set” lowers the weight and you keep going, without a rest.
+      </p>
+    </>
   )
 }
 

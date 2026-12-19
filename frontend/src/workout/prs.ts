@@ -26,10 +26,15 @@ const EPSILON = 0.01
 
 type Lift = { weight: number; reps: number }
 
-/** Sets that count: ticked off, not a warm-up, with weight and reps. */
+/** Sets that count: ticked off, not a warm-up nor a drop set, with weight and reps. */
 function performed(sets: WorkoutSet[]): Lift[] {
   return sets.flatMap((s) =>
-    s.completed_at && !s.is_warmup && s.weight_kg !== null && s.reps !== null && s.reps >= 1
+    s.completed_at &&
+    !s.is_warmup &&
+    !s.is_drop &&
+    s.weight_kg !== null &&
+    s.reps !== null &&
+    s.reps >= 1
       ? [{ weight: s.weight_kg, reps: s.reps }]
       : [],
   )

@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Drop sets, for those who want them: switch on "Offer drop sets" in Settings, then pick
+  them per exercise in its advanced settings, or have them on every exercise. After a set,
+  "↓ Drop set" puts a lighter set (about a fifth less, same reps) straight after it, without a
+  rest. It shows as 2↓ under set 2 and counts for your volume, but not as a planned set or for
+  records.
+
 ## [1.10.0] - 2026-12-14
 
 ### Changed
