@@ -7,6 +7,7 @@ import { DEFAULT_WEEKLY_TARGET } from './line'
 import Dexie, { type EntityTable } from 'dexie'
 import type { WeightChoice } from './weightModes'
 import type { SideChoice } from './sides'
+import type { DropSetChoice } from './dropSets'
 import type { MatchSuggestion } from './libraryMatches'
 import type { ExerciseSummary, Settings, StoredRoutine, StoredWorkout } from './types'
 
@@ -32,6 +33,7 @@ class GainsDb extends Dexie {
   machineSettings!: EntityTable<MachineSettings, 'exercise_id'>
   dumbbellModes!: EntityTable<WeightChoice, 'exercise_id'>
   sideOrders!: EntityTable<SideChoice, 'exercise_id'>
+  dropSetChoices!: EntityTable<DropSetChoice, 'exercise_id'>
   kv!: EntityTable<KeyValue, 'key'>
 
   constructor(name = 'gains-train') {
@@ -50,6 +52,8 @@ class GainsDb extends Dexie {
     this.version(3).stores({ dumbbellModes: 'exercise_id' })
     // 4: which side first, per exercise done one side at a time (data/sides.ts).
     this.version(4).stores({ sideOrders: 'exercise_id' })
+    // 5: drop sets on or off, per exercise (data/dropSets.ts).
+    this.version(5).stores({ dropSetChoices: 'exercise_id' })
   }
 }
 
@@ -66,6 +70,7 @@ export const DEFAULT_SETTINGS: Settings = {
   last_backup_at: null,
   backup_reminder_months: 6,
   backup_reminded_at: null,
+  drop_sets: 'off',
 }
 
 export async function getSettings(): Promise<Settings> {

@@ -47,6 +47,8 @@ export type WorkoutSet = {
   completed_at: string | null
   /** The side, when the exercise logs each side as its own set; absent: both sides at once. */
   side?: Side
+  /** A drop set: straight after the set before it, lighter (data/dropSets.ts). */
+  is_drop?: boolean
 }
 
 export type StoredWorkoutExercise = {
@@ -122,6 +124,8 @@ export type ThemeChoice = 'phone' | 'light' | 'dark'
  * it for the rest of the sets, always keep it, or never (the sets stay as planned).
  */
 export type WeightChange = 'ask' | 'keep' | 'never'
+/** Drop sets: off, only on the exercises you pick, or on every exercise (data/dropSets.ts). */
+export type DropSets = 'off' | 'picked' | 'all'
 
 export type Settings = {
   setup_completed_at: string | null
@@ -139,6 +143,8 @@ export type Settings = {
   backup_reminder_months: number
   /** When you last said "not now" to the reminder (it waits a week before asking again). */
   backup_reminded_at: string | null
+  /** Which exercises offer a drop set after each set (data/dropSets.ts). */
+  drop_sets: DropSets
 }
 
 // --- Stats --------------------------------------------------------------------------------

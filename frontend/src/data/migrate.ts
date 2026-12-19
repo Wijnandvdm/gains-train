@@ -127,6 +127,7 @@ async function renameExercises(renames: Map<string, string>): Promise<void> {
     db.machineSettings,
     db.dumbbellModes,
     db.sideOrders,
+    db.dropSetChoices,
     db.kv,
   ]
   await db.transaction('rw', tables, async () => {
@@ -176,6 +177,11 @@ async function renameExercises(renames: Map<string, string>): Promise<void> {
         await db.sideOrders.put({ ...sides, exercise_id: target })
       }
       await db.sideOrders.delete(from)
+      const drops = await db.dropSetChoices.get(from)
+      if (drops && !(await db.dropSetChoices.get(target))) {
+        await db.dropSetChoices.put({ ...drops, exercise_id: target })
+      }
+      await db.dropSetChoices.delete(from)
     }
     await db.customExercises.bulkDelete([...renames.keys()])
   })

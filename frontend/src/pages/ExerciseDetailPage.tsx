@@ -14,7 +14,9 @@ import { ExercisePicker } from '../components/workout/ExercisePicker'
 import { CustomExerciseForm } from '../components/CustomExerciseForm'
 import { WeightChoice } from '../components/WeightChoice'
 import { SideChoice } from '../components/SideChoice'
+import { DropSetChoice } from '../components/DropSetChoice'
 import { isOneSided } from '../data/sides'
+import { useDropSetChoice } from '../data/dropSets'
 import { weightMode } from '../data/weightModes'
 import { MachineSettings } from '../components/MachineSettings'
 import { ErrorMessage } from '../components/ErrorMessage'
@@ -84,17 +86,20 @@ function NotFound() {
 
 /**
  * Settings most people never need, folded away: what the logged weight means (dumbbells and
- * barbells) and one side at a time (one-sided exercises). Not there when neither applies.
+ * barbells), one side at a time (one-sided exercises) and drop sets (when they're on in
+ * Settings). Not there when none applies.
  */
 function AdvancedSettings({ exercise }: { exercise: ExerciseSummary }) {
   const sided = isOneSided(exercise)
-  if (weightMode(exercise) === null && !sided) return null
+  const drops = useDropSetChoice(exercise.id) // null: off in Settings
+  if (weightMode(exercise) === null && !sided && drops == null) return null
   return (
     <details className="card p-3">
       <summary className="cursor-pointer font-semibold">Advanced settings</summary>
       <div className="mt-3 flex flex-col gap-5">
         <WeightChoice exercise={exercise} />
         {sided && <SideChoice exercise={exercise} />}
+        {drops != null && <DropSetChoice exercise={exercise} on={drops} />}
       </div>
     </details>
   )

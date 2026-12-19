@@ -7,6 +7,9 @@
  *
  * An exercise done one side at a time (data/sides.ts) has each planned set on both sides: 3 sets
  * are 6, in the chosen order, and each is compared with the same side's set last time.
+ *
+ * Drop sets (data/dropSets.ts) are extras after a set: they're not planned sets, and the
+ * prefill never comes from one.
  */
 import { type SideOrder, sideOf } from '../data/sides'
 import type { ExerciseSummary, Side, WorkoutSet } from '../data/types'
@@ -47,7 +50,7 @@ export type NextSet = {
   side?: { side: Side; number: number; of: number }
 }
 
-const workSets = (sets: WorkoutSet[]) => sets.filter((s) => !s.is_warmup)
+const workSets = (sets: WorkoutSet[]) => sets.filter((s) => !s.is_warmup && !s.is_drop)
 
 /** Work sets in a session; with sides, those on one side (the side done most). */
 function setsPerSide(sets: WorkoutSet[]): number {

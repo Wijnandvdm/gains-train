@@ -17,6 +17,7 @@ import type {
 } from '../data/types'
 import {
   activeWorkout,
+  addDropSet,
   addExercise,
   deleteSet,
   deleteWorkout,
@@ -172,6 +173,7 @@ export function useWorkoutActions() {
       removeExercise,
       moveExercise,
       saveSet,
+      addDropSet,
       setDayNote: (workoutId: string, note: string | null) =>
         updateWorkout(workoutId, { notes: note }),
       setExerciseNote,

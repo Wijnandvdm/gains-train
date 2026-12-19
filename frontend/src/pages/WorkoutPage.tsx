@@ -15,6 +15,8 @@ import { cheer, firebox, WORKOUT } from '../copy'
 import { formatDay, plural } from '../lib/format'
 import { newSet } from '../data/workouts'
 import { useSideOrders } from '../data/sides'
+import { dropWeight, useDropSets } from '../data/dropSets'
+import { setLabels } from '../workout/sets'
 import { useRoutine } from '../routine'
 import {
   useActiveWorkout,
@@ -22,7 +24,13 @@ import {
   useWorkoutActions,
   useWorkoutSummaries,
 } from '../workout/hooks'
-import { type NextSet, nextSet, type PlannedExercise, plannedSetCount } from '../workout/plan'
+import {
+  type NextSet,
+  nextSet,
+  type PlannedExercise,
+  plannedSetCount,
+  weightStep,
+} from '../workout/plan'
 import { recentRoutines } from '../workout/recent'
 import { BackupReminder } from '../components/BackupReminder'
 import { WeekGoalBar } from '../components/GainsLine'
@@ -472,6 +480,41 @@ function ActiveWorkout({
   }))
   const next = nextSet(plan, skipped, kept)
 
+  // Drop sets: the set you did last (in any exercise) can get one, when they're on in Settings
+  // and its exercise hasn't opted out. "↓ Drop set" turns the card into that drop (`dropping`:
+  // the set it drops from).
+  const hasDropSets = useDropSets()
+  const [dropping, setDropping] = useState<string | null>(null)
+  const lastDone = workout.exercises
+    .flatMap((we) => we.sets.filter((s) => s.completed_at && !s.is_warmup).map((s) => ({ we, s })))
+    .sort((a, b) => a.s.completed_at!.localeCompare(b.s.completed_at!))
+    .at(-1)
+  const canDrop = lastDone && hasDropSets?.(lastDone.we.exercise.id) ? lastDone : undefined
+  const drop = canDrop && dropping === canDrop.s.id ? canDrop : undefined
+  const dropItem = drop && plan.find((p) => p.workoutExerciseId === drop.we.id)
+  const offerDrop = canDrop && {
+    label:
+      canDrop.we.id === next?.item.workoutExerciseId
+        ? '↓ Drop set'
+        : `↓ Drop set on ${canDrop.we.exercise.name}`,
+    onClick: () => {
+      restTimer.stop() // no rest before a drop
+      setDropping(canDrop.s.id)
+    },
+  }
+
+  function confirmDrop(values: { weight_kg: number; reps: number; notes: string | null }) {
+    if (!drop) return
+    const side = drop.s.side && { side: drop.s.side }
+    void actions.addDropSet(
+      workout.id,
+      drop.s.id,
+      newSet(drop.we.id, 0, { ...values, completed_at: new Date().toISOString(), ...side }),
+    )
+    setDropping(null)
+    restTimer.startFor(drop.we.exercise) // the rest after the set, now it's done
+  }
+
   const allSets = workout.exercises.flatMap((we) => we.sets)
   const doneSets = allSets.filter((s) => s.completed_at).length
 
@@ -612,9 +655,9 @@ function ActiveWorkout({
       <WorkoutTrack
         stations={plan.map((item) => ({
           name: item.exercise.name,
-          done: item.sets.filter((s) => s.completed_at && !s.is_warmup).length,
+          done: item.sets.filter((s) => s.completed_at && !s.is_warmup && !s.is_drop).length,
           planned: skipped.has(item.key)
-            ? item.sets.filter((s) => s.completed_at && !s.is_warmup).length
+            ? item.sets.filter((s) => s.completed_at && !s.is_warmup && !s.is_drop).length
             : plannedSetCount(item),
         }))}
       />
@@ -627,9 +670,38 @@ function ActiveWorkout({
         </p>
       )}
 
-      {next ? (
+      {drop && dropItem ? (
+        <FocusCard
+          key={`drop-${drop.s.id}`}
+          next={{
+            item: dropItem,
+            setNumber: 0,
+            plannedSets: 0,
+            prefill: {
+              weight: dropWeight(drop.s.weight_kg, weightStep(dropItem.exercise)),
+              reps: drop.s.reps,
+            },
+            previous: undefined,
+            movedUp: undefined,
+            openSet: undefined,
+          }}
+          drop={{
+            label: `${setLabels(drop.we.sets)[drop.we.sets.indexOf(drop.s)]}↓`,
+            onCancel: () => {
+              setDropping(null)
+              restTimer.startFor(drop.we.exercise)
+            },
+          }}
+          onConfirm={confirmDrop}
+          dayNote={workout.notes}
+          exerciseNote={drop.we.notes}
+          onDayNote={(note) => void actions.setDayNote(workout.id, note)}
+          onExerciseNote={(note) => void actions.setExerciseNote(workout.id, drop.we.id, note)}
+        />
+      ) : next ? (
         <FocusCard
           key={focusKey(next)}
+          offerDrop={offerDrop}
           next={next}
           onConfirm={(values) => confirm(next, values)}
           onSkipExercise={() => skip(next.item.key)}
@@ -660,6 +732,15 @@ function ActiveWorkout({
             <button type="button" className="btn btn-primary w-full py-3" onClick={finish}>
               Finish workout
             </button>
+            {offerDrop && (
+              <button
+                type="button"
+                onClick={offerDrop.onClick}
+                className="text-sm font-medium text-train-700 dark:text-train-500"
+              >
+                {offerDrop.label}
+              </button>
+            )}
           </div>
         )
       )}

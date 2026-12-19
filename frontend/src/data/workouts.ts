@@ -89,7 +89,9 @@ type ExerciseLookup = (id: ExerciseId) => ExerciseSummary
 export function newSet(
   workoutExerciseId: string,
   position: number,
-  fields: Partial<Pick<WorkoutSet, 'weight_kg' | 'reps' | 'notes' | 'completed_at' | 'side'>> = {},
+  fields: Partial<
+    Pick<WorkoutSet, 'weight_kg' | 'reps' | 'notes' | 'completed_at' | 'side' | 'is_drop'>
+  > = {},
 ): WorkoutSet {
   return {
     id: uuid(),
@@ -117,7 +119,12 @@ export async function setsFromTimeBefore(
   const [last] = await exerciseSessions(exerciseId, 1, day)
   if (!last) return Array.from({ length: count }, (_, i) => newSet(workoutExerciseId, i + 1))
   return last.sets.map((s, i) => ({
-    ...newSet(workoutExerciseId, i + 1, { weight_kg: s.weight_kg, reps: s.reps, side: s.side }),
+    ...newSet(workoutExerciseId, i + 1, {
+      weight_kg: s.weight_kg,
+      reps: s.reps,
+      side: s.side,
+      ...(s.is_drop && { is_drop: true }),
+    }),
     is_warmup: s.is_warmup,
   }))
 }
@@ -250,6 +257,17 @@ export async function saveSet(workoutId: string, set: WorkoutSet): Promise<void>
     we.sets = [...we.sets.filter((s) => s.id !== set.id), set].sort(
       (a, b) => a.position - b.position,
     )
+  })
+}
+
+/** A drop set, right after the set it drops from (or that set's last drop): sets renumbered. */
+export async function addDropSet(workoutId: string, afterSetId: string, drop: WorkoutSet) {
+  await modify(workoutId, (w) => {
+    const we = w.exercises.find((e) => e.id === drop.workout_exercise_id)
+    const at = we?.sets.findIndex((s) => s.id === afterSetId) ?? -1
+    if (!we || at < 0) throw new WorkoutError('Set not found in this workout')
+    we.sets.splice(at + 1, 0, { ...drop, is_drop: true })
+    we.sets.forEach((s, i) => (s.position = i + 1))
   })
 }
 
