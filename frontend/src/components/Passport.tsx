@@ -81,8 +81,10 @@ function repeatStatus(stamp: Stamp, progress: number): string {
     if (stamp.soFar !== undefined) return `So far: ${stamp.soFar} of ${stamp.goal}.`
     return stamp.goal > 1 ? `Most so far: ${plural(progress, 'day')} in a row.` : 'Not yet.'
   }
-  // Only your latest backup is known, so that's the date it shows.
-  if (stamp.id === 'features-backup') return `Your latest: ${formatDay(stamp.earnedOn)}.`
+  // Earned on your first backup; it also tells when your latest was.
+  if (stamp.id === 'features-backup' && stamp.latestOn && stamp.latestOn !== stamp.earnedOn) {
+    return `Earned ${formatDay(stamp.earnedOn)}. Your latest backup: ${formatDay(stamp.latestOn)}.`
+  }
   const times = stamp.times ?? 1
   return times === 1
     ? `Earned ${formatDay(stamp.earnedOn)}.`

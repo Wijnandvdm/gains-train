@@ -51,6 +51,8 @@ export type Stamp = {
   allBy?: string[]
   /** The day you earned it; null while you're still working towards it. */
   earnedOn: string | null
+  /** Safe and sound: the day of your latest backup (it's earned on your first). */
+  latestOn?: string | null
   /** The workout that earned it. */
   earnedBy: string | null
 }
@@ -71,6 +73,7 @@ export type PassportExtras = {
   /** Exercises with exercise preferences (Seat 4, …). */
   preferences?: ReadonlySet<string>
   lastBackupAt?: string | null
+  firstBackupAt?: string | null
   /** The library's exercises: their equipment and name (for the Train yard stamps). */
   exercises?: ReadonlyMap<string, GearInfo>
   /** Your routine as it is now (for Side-tracked: an exercise that isn't in the day). */
@@ -758,7 +761,10 @@ export function passport(
     return workoutsWhere(done, (w) => ids.has(w.id))
   }
   const preferences = extras.preferences ?? new Set<string>()
-  const backupDay = extras.lastBackupAt ? localDateString(new Date(extras.lastBackupAt)) : null
+  const day = (at: string | null | undefined) => (at ? localDateString(new Date(at)) : null)
+  const latestBackup = day(extras.lastBackupAt)
+  // Earned on your first backup; from before that was kept, only the latest is known.
+  const backupDay = day(extras.firstBackupAt) ?? latestBackup
   // Depot weeks that have started (their Mondays), oldest first; and runs of them in a row
   const depotWeeks = [...line.depot].filter((d) => d <= line.today).sort()
   const roundhouse: Moment[] = []
@@ -830,14 +836,17 @@ export function passport(
       roundhouse,
       { badge: 'Round', unit: 'house', once: true },
     ),
-    again(
-      'features',
-      'backup',
-      'Safe and sound',
-      'Made a backup of your workouts (Settings → Backup).',
-      backupDay ? [{ day: backupDay, workoutId: null }] : [],
-      { badge: 'Safe', unit: 'backup', once: true },
-    ),
+    {
+      ...again(
+        'features',
+        'backup',
+        'Safe and sound',
+        'Made a backup of your workouts (Settings → Backup).',
+        backupDay ? [{ day: backupDay, workoutId: null }] : [],
+        { badge: 'Safe', unit: 'backup', once: true },
+      ),
+      latestOn: latestBackup,
+    },
   ]
 
   // The big three: the lightest of your three bests, set by set

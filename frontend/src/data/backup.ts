@@ -69,6 +69,7 @@ export type Backup = {
 export class BackupError extends Error {}
 
 async function createBackup(now = new Date()): Promise<Backup> {
+  const settings = await getSettings()
   return {
     format: BACKUP_FORMAT,
     version: BACKUP_VERSION,
@@ -81,7 +82,11 @@ async function createBackup(now = new Date()): Promise<Backup> {
     side_orders: await db.sideOrders.toArray(),
     drop_set_choices: await db.dropSetChoices.toArray(),
     routine: await getStoredRoutine(),
-    settings: await getSettings(),
+    settings: {
+      ...settings,
+      // This one, if it's your first. From before this was kept, only the last one is known.
+      first_backup_at: settings.first_backup_at ?? settings.last_backup_at ?? now.toISOString(),
+    },
   }
 }
 
@@ -98,7 +103,11 @@ export async function exportBackup(now = new Date()): Promise<Backup | null> {
   const backup = await createBackup(now)
   const saved = await saveFile(backupFileName(now), await backupToZip(backup), 'application/zip')
   if (!saved) return null
-  await updateSettings({ last_backup_at: backup.exported_at, backup_reminded_at: null })
+  await updateSettings({
+    last_backup_at: backup.exported_at,
+    first_backup_at: backup.settings.first_backup_at,
+    backup_reminded_at: null,
+  })
   return backup
 }
 
@@ -270,6 +279,7 @@ async function backupToZip(backup: Backup): Promise<Uint8Array> {
     weekly_target: text(s.weekly_target),
     depot_weeks: s.depot_weeks.join(LIST),
     backup_reminder_months: text(s.backup_reminder_months),
+    first_backup_at: text(s.first_backup_at),
     drop_sets: s.drop_sets,
   }).map(([setting, value]) => ({ setting, value }))
 
@@ -478,6 +488,7 @@ async function zipToBackup(bytes: Uint8Array): Promise<Backup> {
     settings: {
       ...DEFAULT_SETTINGS,
       setup_completed_at: orNull(setting.setup_completed_at),
+      first_backup_at: orNull(setting.first_backup_at),
       theme: setting.theme === 'light' || setting.theme === 'dark' ? setting.theme : 'phone',
       rest_timer_enabled: setting.rest_timer_enabled !== 'no',
       default_rest_seconds:
@@ -530,10 +541,15 @@ export async function restoreBackup(backup: Backup): Promise<Backup> {
     await db.sideOrders.bulkAdd(backup.side_orders)
     await db.dropSetChoices.bulkAdd(backup.drop_set_choices)
     if (backup.routine) await db.kv.put({ key: 'routine', value: backup.routine })
-    // The backup you restore from counts as your last backup.
+    // The backup you restore from counts as your last backup (and your first, if it was).
     await db.kv.put({
       key: 'settings',
-      value: { ...backup.settings, last_backup_at: backup.exported_at, backup_reminded_at: null },
+      value: {
+        ...backup.settings,
+        last_backup_at: backup.exported_at,
+        first_backup_at: backup.settings.first_backup_at ?? backup.exported_at,
+        backup_reminded_at: null,
+      },
     })
   })
   // A backup from an older version may use exercises that have left the library since.

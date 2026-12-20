@@ -8,6 +8,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Fixed
+
+- The Safe and sound stamp no longer jumps to the front of your passport, as if newly earned,
+  every time you make a backup. It now keeps the day of your first backup, and also tells when
+  your latest was.
+
 ## [1.12.0] - 2026-12-20
 
 ### Added

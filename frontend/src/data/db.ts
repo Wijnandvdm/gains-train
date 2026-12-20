@@ -68,6 +68,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weekly_target: DEFAULT_WEEKLY_TARGET,
   depot_weeks: [],
   last_backup_at: null,
+  first_backup_at: null,
   backup_reminder_months: 6,
   backup_reminded_at: null,
   drop_sets: 'off',

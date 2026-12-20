@@ -763,6 +763,19 @@ describe('the stamps you can earn again', () => {
     ])
   })
 
+  it('dates Safe and sound on your first backup, and knows your latest', () => {
+    const backup = (extras: { firstBackupAt?: string | null; lastBackupAt?: string | null }) =>
+      passport([], LINE, LIB, undefined, extras).stamps.find((s) => s.id === 'features-backup')
+    expect(
+      backup({ firstBackupAt: '2026-09-02T10:00:00Z', lastBackupAt: '2026-09-20T10:00:00Z' }),
+    ).toMatchObject({ earnedOn: '2026-09-02', latestOn: '2026-09-20', times: 1 })
+    // From before the first was kept: the latest is all there is.
+    expect(backup({ lastBackupAt: '2026-09-20T10:00:00Z' })).toMatchObject({
+      earnedOn: '2026-09-20',
+    })
+    expect(backup({})).toMatchObject({ earnedOn: null })
+  })
+
   it('stamps the less-known features once: they are firsts, not to repeat', () => {
     const own = (id: string, day: string) =>
       workout({ id, performed_on: day }, [['custom-sled', [set(id, `${id}-we`, 1, 80, 10)]]])
