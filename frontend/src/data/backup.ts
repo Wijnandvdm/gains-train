@@ -5,8 +5,10 @@
  * The file is a zip of CSV tables, so every part opens in a spreadsheet:
  *   workouts.csv          one row per set (readable columns first, ids last); a set's side
  *                         (L or R) for exercises done one side at a time (since 4), and
- *                         whether it's a drop set (since 5)
- *   routine.csv           one row per exercise in each routine day
+ *                         whether it's a drop set (since 5), and whether its exercise is in a
+ *                         superset with the one above (since 6)
+ *   routine.csv           one row per exercise in each routine day; whether it's in a superset
+ *                         with the one above (since 6)
  *   custom-exercises.csv  your own exercises
  *   rest-times.csv        your rest time per exercise
  *   machine-settings.csv  your machine settings per exercise, one row per setting (since 3)
@@ -41,7 +43,7 @@ import type {
 } from './types'
 
 const BACKUP_FORMAT = 'gains-train-backup'
-const BACKUP_VERSION = 5
+const BACKUP_VERSION = 6
 /** What the import file picker accepts: backups (.zip). */
 export const BACKUP_FILE_TYPES = '.zip,application/zip'
 /** Reminder choices in months (0 = never). */
@@ -133,6 +135,7 @@ const WORKOUT_COLUMNS = [
   'ended_at',
   'workout_notes',
   'exercise_notes',
+  'superset',
   'workout_id',
   'routine_day_id',
   'import_key',
@@ -141,7 +144,7 @@ const WORKOUT_COLUMNS = [
   'exercise_position',
   'set_id',
 ]
-const ROUTINE_COLUMNS = ['day', 'exercise', 'sets', 'day_id', 'exercise_id']
+const ROUTINE_COLUMNS = ['day', 'exercise', 'sets', 'superset', 'day_id', 'exercise_id']
 const CUSTOM_COLUMNS = [
   'name',
   'equipment',
@@ -190,6 +193,7 @@ async function backupToZip(backup: Backup): Promise<Uint8Array> {
         ...common,
         exercise: nameOf(we.exercise_id),
         exercise_notes: text(we.notes),
+        superset: yesNo(!!we.superset),
         exercise_id: we.exercise_id,
         workout_exercise_id: we.id,
         exercise_position: text(we.position),
@@ -217,6 +221,7 @@ async function backupToZip(backup: Backup): Promise<Uint8Array> {
           day: d.name,
           exercise: nameOf(e.exercise_id),
           sets: text(e.sets),
+          superset: yesNo(!!e.superset),
           day_id: d.id,
           exercise_id: e.exercise_id,
         })),
@@ -282,6 +287,7 @@ async function backupToZip(backup: Backup): Promise<Uint8Array> {
     first_backup_at: text(s.first_backup_at),
     drop_sets: s.drop_sets,
     calendar_view: s.calendar_view,
+    supersets: yesNo(s.supersets),
   }).map(([setting, value]) => ({ setting, value }))
 
   return zipSync({
@@ -380,6 +386,7 @@ async function zipToBackup(bytes: Uint8Array): Promise<Backup> {
         position: num(r.exercise_position, 'exercise_position') ?? w.exercises.length + 1,
         notes: orNull(r.exercise_notes),
         sets: [],
+        ...(r.superset === 'yes' && { superset: true }),
       }
       exercises.set(we.id, we)
       w.exercises.push(we)
@@ -409,7 +416,11 @@ async function zipToBackup(bytes: Uint8Array): Promise<Backup> {
       days.set(day.id, day)
     }
     if (r.exercise_id)
-      day.exercises.push({ exercise_id: r.exercise_id, sets: num(r.sets, 'sets') ?? 3 })
+      day.exercises.push({
+        exercise_id: r.exercise_id,
+        sets: num(r.sets, 'sets') ?? 3,
+        ...(r.superset === 'yes' && { superset: true }),
+      })
   }
 
   const custom_exercises = table(files, 'custom-exercises.csv', ['id', 'name'], strFromU8).map(
@@ -510,6 +521,7 @@ async function zipToBackup(bytes: Uint8Array): Promise<Backup> {
         setting.calendar_view === 'week' || setting.calendar_view === 'year'
           ? setting.calendar_view
           : 'month',
+      supersets: setting.supersets === 'yes',
     },
   }
 }

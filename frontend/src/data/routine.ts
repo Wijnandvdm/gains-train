@@ -5,6 +5,7 @@
 import { uuid } from '../lib/uuid'
 import { db, getStoredRoutine } from './db'
 import type { ExerciseId, ExerciseSummary, Routine, StoredRoutine, StoredWorkout } from './types'
+import { relink } from './supersets'
 import { newestFirst } from './workouts'
 
 export class RoutineError extends Error {}
@@ -32,7 +33,11 @@ export function hydrateRoutine(
       id: d.id,
       position: i + 1,
       name: d.name,
-      exercises: d.exercises.map((e) => ({ exercise: lookup(e.exercise_id), sets: e.sets })),
+      exercises: d.exercises.map((e) => ({
+        exercise: lookup(e.exercise_id),
+        sets: e.sets,
+        ...(e.superset && { superset: true }),
+      })),
     })),
     next_day_id: nextDayId(routine, workouts),
   }
@@ -49,7 +54,7 @@ type RoutineInput = {
   days: {
     id?: string | null
     name: string
-    exercises: { exercise_id: ExerciseId; sets: number }[]
+    exercises: { exercise_id: ExerciseId; sets: number; superset?: boolean }[]
   }[]
 }
 
@@ -70,7 +75,12 @@ export async function saveRoutine(input: RoutineInput): Promise<StoredRoutine> {
           throw new RoutineError('Sets must be 1 to 20')
         }
       }
-      return { id: d.id ?? uuid(), name, exercises: d.exercises.map((e) => ({ ...e })) }
+      // The first exercise has nothing above it to be linked to.
+      const exercises = d.exercises.map(({ superset, ...e }, i) => ({
+        ...e,
+        ...(i > 0 && superset && { superset: true }),
+      }))
+      return { id: d.id ?? uuid(), name, exercises }
     }),
   }
   await db.transaction('rw', db.kv, db.workouts, async () => {
@@ -83,16 +93,22 @@ export async function saveRoutine(input: RoutineInput): Promise<StoredRoutine> {
 /**
  * A change made during a workout, to make the routine day's standard (asked right after you
  * make it): the day's exercises in the workout's order, an exercise added at the same place
- * (after `after`, the exercise before it in the workout; first when null), or one taken out.
+ * (after `after`, the exercise before it in the workout; first when null), one taken out, or
+ * one linked to the exercise above it in a superset (or taken out of it).
  */
 export type DayChange =
   | { kind: 'order'; exerciseIds: ExerciseId[] }
   | { kind: 'add'; exerciseId: ExerciseId; after: ExerciseId | null; sets: number }
   | { kind: 'remove'; exerciseId: ExerciseId }
+  | { kind: 'superset'; exerciseId: ExerciseId; superset: boolean }
 
 type DayExercise = StoredRoutine['days'][number]['exercises'][number]
 
 export function applyDayChange(exercises: DayExercise[], change: DayChange): DayExercise[] {
+  return relink(exercises, changed(exercises, change), (e) => e.exercise_id)
+}
+
+function changed(exercises: DayExercise[], change: DayChange): DayExercise[] {
   switch (change.kind) {
     case 'order': {
       // Exercises the workout doesn't have keep their place relative to each other, at the end.
@@ -113,6 +129,13 @@ export function applyDayChange(exercises: DayExercise[], change: DayChange): Day
     }
     case 'remove':
       return exercises.filter((e) => e.exercise_id !== change.exerciseId)
+    case 'superset':
+      // Linked to the exercise above it in the day (the first has none).
+      return exercises.map((e, i) => {
+        if (e.exercise_id !== change.exerciseId) return e
+        const { superset: _, ...rest } = e
+        return i > 0 && change.superset ? { ...rest, superset: true } : rest
+      })
   }
 }
 

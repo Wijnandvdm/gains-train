@@ -57,6 +57,8 @@ export type StoredWorkoutExercise = {
   position: number
   notes: string | null
   sets: WorkoutSet[]
+  /** In a superset with the exercise above (data/supersets.ts). */
+  superset?: boolean
 }
 
 export type StoredWorkout = {
@@ -102,14 +104,19 @@ export type ExerciseSession = {
 // --- Routine ------------------------------------------------------------------------------
 
 export type StoredRoutine = {
-  days: { id: string; name: string; exercises: { exercise_id: ExerciseId; sets: number }[] }[]
+  days: {
+    id: string
+    name: string
+    /** `superset`: in a superset with the exercise above (data/supersets.ts). */
+    exercises: { exercise_id: ExerciseId; sets: number; superset?: boolean }[]
+  }[]
 }
 
 export type RoutineDay = {
   id: string
   position: number
   name: string
-  exercises: { exercise: ExerciseSummary; sets: number }[]
+  exercises: { exercise: ExerciseSummary; sets: number; superset?: boolean }[]
 }
 
 export type Routine = { days: RoutineDay[]; next_day_id: string | null }
@@ -150,6 +157,8 @@ export type Settings = {
   /** Which exercises offer a drop set after each set (data/dropSets.ts). */
   drop_sets: DropSets
   calendar_view: CalendarView
+  /** Link exercises into supersets (data/supersets.ts). */
+  supersets: boolean
 }
 
 // --- Stats --------------------------------------------------------------------------------

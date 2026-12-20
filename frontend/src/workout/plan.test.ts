@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { WorkoutSet } from '../data/types'
 import { exercise } from '../test/utils'
-import { nextSet, type PlannedExercise, plannedSetCount } from './plan'
+import { nextSet, type PlannedExercise, plannedSetCount, restAfter } from './plan'
 import { matchPrevious, setLabels } from './sets'
 
 const s = (
@@ -203,5 +203,49 @@ describe('set labels and last time, per side', () => {
     const last = [at('L'), at('R'), at('L')]
     const today = [at('R'), at('L'), at('L')]
     expect(matchPrevious(today, last)).toEqual([last[1], last[0], last[2]])
+  })
+})
+
+describe('supersets', () => {
+  const rows = (sets: WorkoutSet[]) => item({ routineSets: 3, sets, lastTime: LAST_ROWS })
+  const pulldown = (sets: WorkoutSet[]) =>
+    item({
+      key: 'pulldown',
+      exercise: PULLDOWN,
+      workoutExerciseId: 'we-pulldown',
+      routineSets: 2,
+      sets,
+      superset: true,
+    })
+  const next = (plan: PlannedExercise[], skipped = new Set<string>()) =>
+    nextSet(plan, skipped)!.item.key
+
+  it('takes turns, a round at a time; the longer one carries on alone', () => {
+    expect(next([rows([]), pulldown([])])).toBe('rows')
+    expect(next([rows([s(80, 12)]), pulldown([])])).toBe('pulldown')
+    expect(next([rows([s(80, 12)]), pulldown([s(50, 10)])])).toBe('rows')
+    expect(next([rows([s(80, 12), s(80, 10)]), pulldown([s(50, 10), s(50, 8)])])).toBe('rows')
+    // Without the link: one exercise after the other.
+    expect(next([rows([s(80, 12)]), { ...pulldown([]), superset: false }])).toBe('rows')
+  })
+
+  it('carries on without an exercise you skipped', () => {
+    expect(next([rows([s(80, 12)]), pulldown([])], new Set(['pulldown']))).toBe('rows')
+  })
+
+  it('rests only after the round, as long as the longest rest of the two', () => {
+    expect(restAfter([rows([s(80, 12)]), pulldown([])], new Set(), 'rows')).toEqual([])
+    expect(restAfter([rows([s(80, 12)]), pulldown([s(50, 10)])], new Set(), 'pulldown')).toEqual([
+      PULLDOWN,
+      ROWS,
+    ])
+    // The other one is done: rest after every set again, its own rest.
+    const done = pulldown([s(50, 10), s(50, 8)])
+    expect(restAfter([rows([s(80, 12), s(80, 10), s(80, 8)]), done], new Set(), 'rows')).toEqual([
+      ROWS,
+    ])
+    expect(
+      restAfter([rows([s(80, 12)]), { ...pulldown([]), superset: false }], new Set(), 'rows'),
+    ).toEqual([ROWS])
   })
 })

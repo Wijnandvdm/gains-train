@@ -51,7 +51,7 @@ export function useExerciseRestTimer() {
   const timer = useRestTimer({
     onAdjust: (exerciseId, seconds) => void setRest(exerciseId, seconds),
   })
-  const { start } = timer
+  const { start, stop } = timer
   const startFor = useCallback(
     (exercise: ExerciseSummary) => {
       const seconds = restFor(exercise)
@@ -59,5 +59,17 @@ export function useExerciseRestTimer() {
     },
     [restFor, start],
   )
-  return { ...timer, startFor }
+  /** After a set in a superset: the longest rest of these exercises; none: no rest. */
+  const startAfter = useCallback(
+    (exercises: ExerciseSummary[]) => {
+      const longest = exercises.reduce<ExerciseSummary | undefined>(
+        (best, e) => (!best || restFor(e) > restFor(best) ? e : best),
+        undefined,
+      )
+      if (longest) startFor(longest)
+      else stop()
+    },
+    [restFor, startFor, stop],
+  )
+  return { ...timer, startFor, startAfter }
 }

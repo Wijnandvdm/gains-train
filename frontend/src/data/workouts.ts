@@ -5,6 +5,7 @@
 import { uuid } from '../lib/uuid'
 import { AS_LOGGED, type WeightCount } from './weightModes'
 import { db } from './db'
+import { relink } from './supersets'
 import type {
   ExerciseId,
   ExerciseSession,
@@ -178,7 +179,10 @@ async function modify(workoutId: string, change: (w: StoredWorkout) => void): Pr
   await db.transaction('rw', db.workouts, async () => {
     const workout = await db.workouts.get(workoutId)
     if (!workout) throw new WorkoutError('Workout not found')
+    const before = [...workout.exercises]
     change(workout)
+    // An exercise moved, added or taken out leaves the supersets around it.
+    workout.exercises = relink(before, workout.exercises, (we) => we.id)
     workout.exercises.forEach((we, i) => (we.position = i + 1))
     workout.exercise_ids = [...new Set(workout.exercises.map((we) => we.exercise_id))]
     await db.workouts.put(workout)
@@ -215,8 +219,10 @@ export async function startWorkout(options: {
 export async function addExercise(
   workoutId: string,
   exerciseId: ExerciseId,
-  workoutExerciseId: string = uuid(),
+  /** `superset`: in a superset with the exercise above (as in the routine day it comes from). */
+  { superset = false }: { superset?: boolean } = {},
 ): Promise<string> {
+  const workoutExerciseId = uuid()
   await modify(workoutId, (w) => {
     w.exercises.push({
       id: workoutExerciseId,
@@ -224,9 +230,23 @@ export async function addExercise(
       position: w.exercises.length + 1,
       notes: null,
       sets: [],
+      ...(superset && w.exercises.length > 0 && { superset: true }),
     })
   })
   return workoutExerciseId
+}
+
+/** Link an exercise to the one above it in a superset, or take it out. */
+export async function linkExercise(
+  workoutId: string,
+  workoutExerciseId: string,
+  superset: boolean,
+): Promise<void> {
+  await modify(workoutId, (w) => {
+    const we = w.exercises.find((e) => e.id === workoutExerciseId)
+    if (!we) throw new WorkoutError('Exercise not found in this workout')
+    we.superset = superset
+  })
 }
 
 export async function removeExercise(workoutId: string, workoutExerciseId: string): Promise<void> {

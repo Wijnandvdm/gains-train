@@ -30,6 +30,7 @@ import {
   removeExercise,
   saveSet,
   setExerciseNote,
+  linkExercise,
   startWorkout,
   updateWorkout,
   summarize,
@@ -139,8 +140,8 @@ export function useWorkoutActions() {
             routine_day_id: day.id,
           })
           if (notes.day) await updateWorkout(workoutId, { notes: notes.day })
-          for (const [i, { exercise }] of day.exercises.entries()) {
-            const workoutExerciseId = await addExercise(workoutId, exercise.id)
+          for (const [i, { exercise, superset }] of day.exercises.entries()) {
+            const workoutExerciseId = await addExercise(workoutId, exercise.id, { superset })
             if (i === 0) {
               if (notes.exercise)
                 await setExerciseNote(workoutId, workoutExerciseId, notes.exercise)
@@ -165,13 +166,15 @@ export function useWorkoutActions() {
             started_at: new Date().toISOString(),
             routine_day_id: null,
           })
-          for (const we of previous?.exercises ?? []) await addExercise(workoutId, we.exercise_id)
+          for (const we of previous?.exercises ?? [])
+            await addExercise(workoutId, we.exercise_id, { superset: we.superset })
         })
       },
       addExercise: (workoutId: string, exercise: ExerciseSummary) =>
         addExercise(workoutId, exercise.id),
       removeExercise,
       moveExercise,
+      linkExercise,
       saveSet,
       addDropSet,
       setDayNote: (workoutId: string, note: string | null) =>

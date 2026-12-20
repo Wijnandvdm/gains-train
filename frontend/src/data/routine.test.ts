@@ -147,6 +147,22 @@ describe('making a workout change your routine', () => {
     expect(ids(applyDayChange(day, { kind: 'remove', exerciseId: 'B' }))).toBe('AC')
   })
 
+  it('links an exercise to the one above in a superset, and unlinks it', () => {
+    const linked = applyDayChange(day, { kind: 'superset', exerciseId: 'B', superset: true })
+    expect(linked[1]).toEqual({ exercise_id: 'B', sets: 2, superset: true })
+    expect(applyDayChange(linked, { kind: 'superset', exerciseId: 'B', superset: false })).toEqual(
+      day,
+    )
+    // The first exercise has nothing above it.
+    expect(applyDayChange(day, { kind: 'superset', exerciseId: 'A', superset: true })[0]).toEqual(
+      day[0],
+    )
+    // A change in order breaks the links around it.
+    expect(
+      applyDayChange(linked, { kind: 'order', exerciseIds: ['B', 'A', 'C'] })[0]!.superset,
+    ).toBeFalsy()
+  })
+
   it('changes only that day, and keeps its id', async () => {
     const routine = await saveRoutine({
       days: [

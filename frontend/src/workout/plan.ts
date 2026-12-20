@@ -10,8 +10,13 @@
  *
  * Drop sets (data/dropSets.ts) are extras after a set: they're not planned sets, and the
  * prefill never comes from one.
+ *
+ * Exercises in a superset (data/supersets.ts) take turns: a round is a set of each (both sides
+ * of a one-sided exercise), then the next round. One that's done or skipped drops out, and the
+ * others carry on.
  */
 import { type SideOrder, sideOf } from '../data/sides'
+import { groupStarts } from '../data/supersets'
 import type { ExerciseSummary, Side, WorkoutSet } from '../data/types'
 
 export const DEFAULT_PLANNED_SETS = 3
@@ -32,6 +37,8 @@ export type PlannedExercise = {
   lastNote?: string | null
   /** The order of the sides, when each side is its own set; undefined: both in one set. */
   sides?: SideOrder
+  /** In a superset with the exercise above (only while supersets are on in Settings). */
+  superset?: boolean
 }
 
 export type NextSet = {
@@ -80,12 +87,20 @@ export function nextSet(
   skipped: ReadonlySet<string>,
   kept: ReadonlyMap<string, number> = new Map(),
 ): NextSet | null {
-  for (const item of plan) {
-    if (skipped.has(item.key)) continue
+  const starts = groupStarts(plan)
+  for (const i of plan.keys()) {
+    if (starts[i] !== i) continue // a later exercise of a superset: done with its first
+    // The exercises still to do in this superset (or just this exercise): the one furthest
+    // behind goes next, the first of them on a tie.
+    const open = plan.filter((p, j) => starts[j] === i && isOpen(p, skipped))
+    const item = open.reduce<PlannedExercise | undefined>(
+      (best, p) => (!best || round(p) < round(best) ? p : best),
+      undefined,
+    )
+    if (!item) continue
     const work = workSets(item.sets)
     const done = work.filter((s) => s.completed_at)
     const plannedSets = plannedSetCount(item)
-    if (done.length >= plannedSets) continue
 
     const openSet = work.find((s) => !s.completed_at)
     // With sides, today's sets on this set's side, and last time's on that side (or all of
@@ -128,6 +143,38 @@ export function nextSet(
     }
   }
   return null
+}
+
+/** Work sets done today. */
+const doneCount = (item: PlannedExercise) =>
+  workSets(item.sets).filter((s) => s.completed_at).length
+
+const isOpen = (item: PlannedExercise, skipped: ReadonlySet<string>) =>
+  !skipped.has(item.key) && doneCount(item) < plannedSetCount(item)
+
+/** The superset rounds an exercise has done: a round is one set, or one on each side. */
+const round = (item: PlannedExercise) => Math.floor(doneCount(item) / (item.sides ? 2 : 1))
+
+/**
+ * Rest after this set? Not while its superset still has an exercise to do this round; then the
+ * rest is the longest of the superset's exercises still going (`plan` has the set done already).
+ */
+export function restAfter(
+  plan: PlannedExercise[],
+  skipped: ReadonlySet<string>,
+  key: string,
+): ExerciseSummary[] {
+  const starts = groupStarts(plan)
+  const at = plan.findIndex((p) => p.key === key)
+  if (at < 0) return []
+  const group = plan.filter((_, j) => starts[j] === starts[at])
+  const item = plan[at]!
+  // Mid-round on a one-sided exercise: its other side comes first, rest as usual.
+  if (item.sides && doneCount(item) % 2 === 1) return [item.exercise]
+  const open = group.filter((p) => p !== item && isOpen(p, skipped))
+  if (open.some((p) => round(p) < round(item))) return []
+  // The longest rest of the exercises still going (alone, an exercise has its own rest again).
+  return [item, ...open].map((p) => p.exercise)
 }
 
 /** Weight steps for the −/+ buttons: dumbbells go up in smaller jumps. */
