@@ -85,9 +85,12 @@ describe('calendar history', () => {
     // No legends: things explain themselves when tapped.
     expect(screen.queryByRole('list', { name: 'Week legend' })).toBeNull()
 
-    // The latest ride day is selected, with its workouts below (and its ride of the week).
-    expect(day('2026-09-15')).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Ride 3 of 3 this week: week goal reached')).toBeVisible()
+    // Today is selected; tap a ride day for its workouts below (and its ride of the week).
+    expect(day('2026-09-17')).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.setup().click(day('2026-09-15'))
+    await waitFor(() =>
+      expect(screen.getByText('Ride 3 of 3 this week: week goal reached')).toBeVisible(),
+    )
     expect(screen.getByRole('link', { name: /Cardio/ })).toHaveAttribute('href', '/history/extra')
     // Every ride was 100 × 10: nothing beat the first one, so no PRs.
     expect(screen.queryByRole('img', { name: /personal record/ })).toBeNull()
@@ -145,6 +148,48 @@ describe('calendar history', () => {
     expect(await screen.findByRole('heading', { name: /august 2026/i })).toBeVisible()
     expect(await screen.findByText('1 ride · 3 sets · 3 000 kg')).toBeVisible()
     expect(router.state.location.search).toBe('?month=2026-08')
+  })
+
+  it('jumps back to today with one tap', async () => {
+    await seed()
+    const user = userEvent.setup()
+    const router = renderApp('/history?month=2006-03')
+
+    await user.click(await screen.findByRole('button', { name: 'Today' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?month=2026-09&day=2026-09-17'))
+    await waitFor(() => expect(day('2026-09-17')).toHaveAttribute('aria-pressed', 'true'))
+    // On today, there's nowhere to jump to.
+    expect(screen.queryByRole('button', { name: 'Today' })).toBeNull()
+  })
+
+  it('picks a month from the year, and a year from the years', async () => {
+    await seed()
+    const user = userEvent.setup()
+    const router = renderApp('/history?month=2026-09')
+    const months = (year: number) => screen.getByRole('group', { name: `Months of ${year}` })
+    const shows = (heading: string | RegExp) =>
+      waitFor(() => expect(screen.getByRole('heading', { name: heading })).toBeVisible())
+
+    // The month's name opens the months of its year; nothing after this month.
+    await user.click(await screen.findByRole('button', { name: /^September 2026, pick a month/i }))
+    await waitFor(() =>
+      expect(within(months(2026)).getByRole('button', { name: 'Oct' })).toBeDisabled(),
+    )
+    await user.click(within(months(2026)).getByRole('button', { name: 'Mar' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?month=2026-03'))
+    await shows(/march 2026/i)
+
+    // From the months, the year opens twelve years at a time (the last page ends this year).
+    await user.click(screen.getByRole('button', { name: /^March 2026, pick a month/i }))
+    await user.click(await screen.findByRole('button', { name: '2026, pick a year' }))
+    await shows('2015 – 2026')
+    await user.click(screen.getByRole('button', { name: 'Earlier years' }))
+    await shows('2003 – 2014')
+    await user.click(screen.getByRole('button', { name: '2006' }))
+    await waitFor(() => expect(months(2006)).toBeVisible())
+    await user.click(within(months(2006)).getByRole('button', { name: 'Jun' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?month=2006-06'))
+    await shows(/june 2006/i)
   })
 
   it('opens on a specific day (e.g. coming back from a workout)', async () => {

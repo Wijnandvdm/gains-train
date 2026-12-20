@@ -54,6 +54,16 @@ export function monthLabel(month: Month): string {
   return monthFormat.format(new Date(y, m, 1))
 }
 
+const shortMonthFormat = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'short' })
+
+/** The months of a year, January first, with their short names ("Jan"), for the month picker. */
+export function yearMonths(year: number): { month: Month; label: string }[] {
+  return Array.from({ length: 12 }, (_, m) => ({
+    month: monthOf(localDateString(new Date(year, m, 1))),
+    label: shortMonthFormat.format(new Date(year, m, 1)),
+  }))
+}
+
 /** Narrow weekday names, Monday first ("M T W T F S S" in English). */
 export function weekdayLabels(): { short: string; long: string }[] {
   const short = new Intl.DateTimeFormat(DATE_LOCALE, { weekday: 'narrow' })
