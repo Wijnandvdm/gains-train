@@ -1,6 +1,16 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { ExerciseSummary, RoutineDay, Routine, WorkoutDetail } from '../data/types'
+import type {
+  ExerciseSummary,
+  RoutineDay,
+  Routine,
+  WorkoutDetail,
+  WorkoutExercise,
+  WorkoutSet,
+} from '../data/types'
+import { relink } from '../data/supersets'
+import { SupersetLink } from '../components/workout/SupersetLink'
+import { useSettings } from '../settings'
 import { ExerciseBlock } from '../components/workout/ExerciseBlock'
 import { ExercisePicker } from '../components/workout/ExercisePicker'
 import { FocusCard } from '../components/workout/FocusCard'
@@ -27,6 +37,7 @@ import {
 import {
   type NextSet,
   nextSet,
+  restAfter,
   type PlannedExercise,
   plannedSetCount,
   weightStep,
@@ -141,6 +152,13 @@ function DayNote({ note }: { note: string | null }) {
   )
 }
 
+/** The plan with this set done (to tell whether a rest comes after it). */
+function withSetDone(plan: PlannedExercise[], key: string, set: WorkoutSet): PlannedExercise[] {
+  return plan.map((p) =>
+    p.key === key ? { ...p, sets: [...p.sets.filter((s) => s.id !== set.id), set] } : p,
+  )
+}
+
 /** A note written before the workout started counts for the exercise it was written on. */
 const exerciseNoteNow = (written: { id: string; note: string } | null, exerciseId: string) =>
   written?.id === exerciseId ? written.note : null
@@ -186,7 +204,17 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
         ...keyed.filter((e) => !order.includes(e.key)),
       ]
     : keyed
-  const day: RoutineDay = { ...routineDay, exercises: today.map((e) => e.re) }
+  // Dragging an exercise today takes it out of its superset (and joins none by accident).
+  const linked = relink(
+    keyed.map((e) => ({ ...e, superset: e.re.superset })),
+    today.map((e) => ({ ...e, superset: e.re.superset })),
+    (e) => e.key,
+  )
+  const day: RoutineDay = {
+    ...routineDay,
+    exercises: linked.map((e) => ({ ...e.re, superset: e.superset })),
+  }
+  const supersetsOn = useSettings()?.supersets ?? false
   const lastTimes = useLastTimes(day.exercises.map((re) => re.exercise.id))
   const sideOrders = useSideOrders()
 
@@ -232,7 +260,7 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
   }
 
   // The day as it would be, before anything is saved: nothing is created until the first ✓.
-  const plan: PlannedExercise[] = today.map(({ key, re }) => ({
+  const plan: PlannedExercise[] = linked.map(({ key, re, superset }) => ({
     key,
     exercise: re.exercise,
     workoutExerciseId: null,
@@ -241,6 +269,7 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
     lastTime: lastTimes.get(re.exercise.id)?.sets ?? [],
     lastNote: lastTimes.get(re.exercise.id)?.notes,
     sides: sideOrders?.get(re.exercise.id),
+    superset: supersetsOn && superset,
   }))
   const next = nextSet(plan, new Set())
 
@@ -290,8 +319,15 @@ function UpNext({ routine, onOther }: { routine: Routine; onOther: () => void })
                 exercise: exerciseNoteNow(notes.exercise, next.item.exercise.id),
               },
             )
-            // Picked up by the workout screen that replaces this one.
-            restTimer.startFor(day.exercises[0]!.exercise)
+            // Picked up by the workout screen that replaces this one. The first set here is
+            // only counted (to tell whether a rest comes after it), never saved.
+            const first = newSet('', 1, {
+              completed_at: 'now',
+              ...(next.side && { side: next.side.side }),
+            })
+            restTimer.startAfter(
+              restAfter(withSetDone(plan, next.item.key, first), new Set(), next.item.key),
+            )
           }}
           dayNote={notes.day}
           exerciseNote={exerciseNoteNow(notes.exercise, next.item.exercise.id)}
@@ -466,6 +502,7 @@ function ActiveWorkout({
   const minutes = useElapsedMinutes(workout.started_at)
   const lastTimes = useLastTimes(workout.exercises.map((we) => we.exercise.id))
   const sideOrders = useSideOrders()
+  const supersetsOn = useSettings()?.supersets ?? false
 
   const routineDay = routine?.days.find((d) => d.id === workout.routine_day_id)
   const plan: PlannedExercise[] = workout.exercises.map((we) => ({
@@ -477,6 +514,7 @@ function ActiveWorkout({
     lastTime: lastTimes.get(we.exercise.id)?.sets ?? [],
     lastNote: lastTimes.get(we.exercise.id)?.notes,
     sides: sideOrders?.get(we.exercise.id),
+    superset: supersetsOn && !!we.superset,
   }))
   const next = nextSet(plan, skipped, kept)
 
@@ -512,7 +550,7 @@ function ActiveWorkout({
       newSet(drop.we.id, 0, { ...values, completed_at: new Date().toISOString(), ...side }),
     )
     setDropping(null)
-    restTimer.startFor(drop.we.exercise) // the rest after the set, now it's done
+    restTimer.startAfter(restAfter(plan, skipped, drop.we.id)) // the rest after the set, now it's done
   }
 
   const allSets = workout.exercises.flatMap((we) => we.sets)
@@ -553,6 +591,27 @@ function ActiveWorkout({
       dayId: routineDay.id,
       question: `Add ${exercise.name} to ${routineDay.name} from now on?`,
       change: { kind: 'add', exerciseId: exercise.id, after, sets: 3 },
+    })
+  }
+
+  /** The exercise above this one in the workout (the one a superset links it to). */
+  const aboveOf = (we: WorkoutExercise) =>
+    workout.exercises[workout.exercises.findIndex((e) => e.id === we.id) - 1]
+
+  async function link(we: WorkoutExercise, on: boolean) {
+    await actions.linkExercise(workout.id, we.id, on)
+    // Offered for the routine day when it has the same two exercises, one above the other.
+    const day = routineDay?.exercises ?? []
+    const at = day.findIndex((re) => re.exercise.id === we.exercise.id)
+    if (!routineDay || at < 1 || day[at - 1]!.exercise.id !== aboveOf(we)?.exercise.id) return
+    if (!!day[at]!.superset === on) return
+    const pair = `${aboveOf(we)!.exercise.name} and ${we.exercise.name}`
+    ask({
+      dayId: routineDay.id,
+      question: on
+        ? `Do ${pair} as a superset from now on?`
+        : `Stop doing ${pair} as a superset from now on?`,
+      change: { kind: 'superset', exerciseId: we.exercise.id, superset: on },
     })
   }
 
@@ -599,17 +658,18 @@ function ActiveWorkout({
     const completed_at = new Date().toISOString()
     const side = target.side && { side: target.side.side }
     const sets = target.item.sets
-    actions.saveSet(
-      workout.id,
-      target.openSet
-        ? { ...target.openSet, ...values, completed_at, ...side }
-        : newSet(target.item.workoutExerciseId!, Math.max(0, ...sets.map((s) => s.position)) + 1, {
-            ...values,
-            completed_at,
-            ...side,
-          }),
+    const saved = target.openSet
+      ? { ...target.openSet, ...values, completed_at, ...side }
+      : newSet(target.item.workoutExerciseId!, Math.max(0, ...sets.map((s) => s.position)) + 1, {
+          ...values,
+          completed_at,
+          ...side,
+        })
+    actions.saveSet(workout.id, saved)
+    // In a superset, no rest until the round is done.
+    restTimer.startAfter(
+      restAfter(withSetDone(plan, target.item.key, saved), skipped, target.item.key),
     )
-    restTimer.startFor(target.item.exercise)
   }
 
   function finish() {
@@ -689,7 +749,7 @@ function ActiveWorkout({
             label: `${setLabels(drop.we.sets)[drop.we.sets.indexOf(drop.s)]}↓`,
             onCancel: () => {
               setDropping(null)
-              restTimer.startFor(drop.we.exercise)
+              restTimer.startAfter(restAfter(plan, skipped, drop.we.id))
             },
           }}
           onConfirm={confirmDrop}
@@ -760,13 +820,23 @@ function ActiveWorkout({
         onMove={(item, toIndex) => void move(item.id, toIndex)}
       >
         {({ we }, dragHandle) => (
-          <ExerciseBlock
-            workoutId={workout.id}
-            dayNote={workout.notes}
-            workoutExercise={we}
-            onRemoved={() => removed(we.exercise)}
-            dragHandle={workout.exercises.length > 1 ? dragHandle : undefined}
-          />
+          <>
+            {supersetsOn && aboveOf(we) && (
+              <SupersetLink
+                linked={!!we.superset}
+                name={we.exercise.name}
+                above={aboveOf(we)!.exercise.name}
+                onChange={(on) => void link(we, on)}
+              />
+            )}
+            <ExerciseBlock
+              workoutId={workout.id}
+              dayNote={workout.notes}
+              workoutExercise={we}
+              onRemoved={() => removed(we.exercise)}
+              dragHandle={workout.exercises.length > 1 ? dragHandle : undefined}
+            />
+          </>
         )}
       </SortableExercises>
 

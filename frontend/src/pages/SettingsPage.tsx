@@ -87,6 +87,15 @@ export function SettingsPage() {
           as planned, from last time.
         </p>
         <DropSetsChoice mode={settings?.drop_sets ?? DEFAULT_SETTINGS.drop_sets} />
+        <Switch
+          label="Offer supersets"
+          checked={settings?.supersets ?? DEFAULT_SETTINGS.supersets}
+          onChange={(on) => void updateSettings({ supersets: on })}
+        />
+        <p className="text-sm text-neutral-500">
+          Link exercises in your routine or during a workout (“⛓ Make a superset”): you do a set of
+          each in turn, and rest after the round.
+        </p>
       </Card>
 
       <Card title="History">

@@ -8,6 +8,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Supersets, for those who want them: switch on "Offer supersets" in Settings, then link an
+  exercise to the one above it ("⛓ Make a superset") in your routine or during a workout. You
+  do a set of each in turn, without a rest, and rest after the round. A superset you make
+  during a workout can become your routine's, from now on. Moving an exercise takes it out of
+  its superset.
+
 ## [1.13.0] - 2026-12-20
 
 ### Added

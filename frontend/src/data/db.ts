@@ -73,6 +73,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backup_reminded_at: null,
   drop_sets: 'off',
   calendar_view: 'month',
+  supersets: false,
 }
 
 export async function getSettings(): Promise<Settings> {

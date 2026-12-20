@@ -13,8 +13,10 @@ import { WEEKLY_TARGETS } from '../data/line'
 import { updateSettings, useSettings } from '../settings'
 import { DEFAULT_PLANNED_SETS } from '../workout/plan'
 import { ErrorMessage } from '../components/ErrorMessage'
+import { SupersetLink } from '../components/workout/SupersetLink'
+import { relink } from '../data/supersets'
 
-type DraftExercise = { key: string; exercise: ExerciseSummary; sets: number }
+type DraftExercise = { key: string; exercise: ExerciseSummary; sets: number; superset?: boolean }
 type DraftDay = { key: string; id: string | null; name: string; exercises: DraftExercise[] }
 
 function toDraft(routine: Routine | null): DraftDay[] {
@@ -23,7 +25,12 @@ function toDraft(routine: Routine | null): DraftDay[] {
     key: d.id,
     id: d.id, // kept, so past workouts stay linked and the rotation keeps its place
     name: d.name,
-    exercises: d.exercises.map((e) => ({ key: uuid(), exercise: e.exercise, sets: e.sets })),
+    exercises: d.exercises.map((e) => ({
+      key: uuid(),
+      exercise: e.exercise,
+      sets: e.sets,
+      superset: e.superset,
+    })),
   }))
 }
 
@@ -38,15 +45,24 @@ export function RoutinePage() {
   const { data: routine, isPending } = useRoutine()
   const settings = useSettings()
   if (isPending || !settings) return <Spinner />
-  return <RoutineEditor routine={routine ?? null} weeklyTarget={settings.weekly_target} />
+  return (
+    <RoutineEditor
+      routine={routine ?? null}
+      weeklyTarget={settings.weekly_target}
+      supersets={settings.supersets}
+    />
+  )
 }
 
 function RoutineEditor({
   routine,
   weeklyTarget,
+  supersets,
 }: {
   routine: Routine | null
   weeklyTarget: number
+  /** Supersets are on in Settings: link exercises into them here. */
+  supersets: boolean
 }) {
   const navigate = useNavigate()
   const save = useAction(saveRoutine)
@@ -54,8 +70,15 @@ function RoutineEditor({
   const [pickingFor, setPickingFor] = useState<string | null>(null)
   const [goal, setGoal] = useState(weeklyTarget)
 
+  // Moving or removing an exercise takes it out of its superset (and joins none by accident).
   const updateDay = (key: string, update: (day: DraftDay) => DraftDay) =>
-    setDays((all) => all.map((d) => (d.key === key ? update(d) : d)))
+    setDays((all) =>
+      all.map((d) => {
+        if (d.key !== key) return d
+        const next = update(d)
+        return { ...next, exercises: relink(d.exercises, next.exercises, (e) => e.key) }
+      }),
+    )
 
   const valid = days.every((d) => d.name.trim())
 
@@ -79,7 +102,11 @@ function RoutineEditor({
       days: days.map((d) => ({
         id: d.id,
         name: d.name.trim(),
-        exercises: d.exercises.map((e) => ({ exercise_id: e.exercise.id, sets: e.sets })),
+        exercises: d.exercises.map((e) => ({
+          exercise_id: e.exercise.id,
+          sets: e.sets,
+          superset: !!e.superset,
+        })),
       })),
     })
     navigate('/workout', { replace: true }) // back goes where you came from, not here
@@ -136,6 +163,21 @@ function RoutineEditor({
           <ol className="flex flex-col gap-2">
             {day.exercises.map((item, i) => (
               <li key={item.key} className="flex flex-col gap-1">
+                {supersets && i > 0 && (
+                  <SupersetLink
+                    linked={!!item.superset}
+                    name={item.exercise.name}
+                    above={day.exercises[i - 1]!.exercise.name}
+                    onChange={(on) =>
+                      updateDay(day.key, (d) => ({
+                        ...d,
+                        exercises: d.exercises.map((e) =>
+                          e.key === item.key ? { ...e, superset: on } : e,
+                        ),
+                      }))
+                    }
+                  />
+                )}
                 <div className="flex items-center gap-2">
                   <ExerciseThumb exercise={item.exercise} />
                   <span className="line-clamp-2 min-w-0 flex-1 text-sm leading-snug font-medium">

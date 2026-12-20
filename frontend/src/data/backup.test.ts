@@ -52,7 +52,8 @@ async function someData() {
     notes: null,
     completed_at: null,
   })
-  const split = await addExercise(id, 'custom-1')
+  // In a superset with the hack squat.
+  const split = await addExercise(id, 'custom-1', { superset: true })
   // One side at a time: a set on the left.
   await saveSet(id, {
     id: 's3',
@@ -103,7 +104,13 @@ async function someData() {
   })
   await saveRoutine({
     days: [
-      { name: 'Day1', exercises: [{ exercise_id: 'Hack_Squat', sets: 3 }] },
+      {
+        name: 'Day1',
+        exercises: [
+          { exercise_id: 'Hack_Squat', sets: 3 },
+          { exercise_id: 'custom-1', sets: 2, superset: true },
+        ],
+      },
       { name: 'Rest day, stretch', exercises: [] },
     ],
   })
@@ -112,6 +119,7 @@ async function someData() {
     default_rest_seconds: 120,
     depot_weeks: ['2026-08-03', '2026-08-10'],
     drop_sets: 'picked',
+    supersets: true,
   })
 }
 
