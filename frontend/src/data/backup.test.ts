@@ -137,8 +137,31 @@ describe('backups', () => {
     await Promise.all(db.tables.map((t) => t.clear())) // a new phone
 
     await restoreBackup(await readBackupFile(new Blob([bytes as BlobPart])))
-    expect(await everything()).toEqual(before)
+    // Your first backup, so it's also the first (for the Safe and sound stamp).
+    expect(await everything()).toEqual({
+      ...before,
+      settings: { ...before.settings, first_backup_at: '2026-09-29T08:00:00.000Z' },
+    })
     expect((await getSettings()).last_backup_at).toBe('2026-09-29T08:00:00.000Z')
+  })
+
+  it('keeps the day of your first backup, through later backups and a restore', async () => {
+    await exportBackup(new Date('2026-09-01T08:00:00Z'))
+    await exportBackup(new Date('2026-09-29T08:00:00Z'))
+    expect(await getSettings()).toMatchObject({
+      first_backup_at: '2026-09-01T08:00:00.000Z',
+      last_backup_at: '2026-09-29T08:00:00.000Z',
+    })
+    const [, bytes] = saved()
+    await Promise.all(db.tables.map((t) => t.clear())) // a new phone
+    await restoreBackup(await readBackupFile(new Blob([bytes as BlobPart])))
+    expect((await getSettings()).first_backup_at).toBe('2026-09-01T08:00:00.000Z')
+  })
+
+  it('takes the last backup as the first, from before the first was kept', async () => {
+    await updateSettings({ last_backup_at: '2026-08-01T08:00:00.000Z' })
+    await exportBackup(new Date('2026-09-29T08:00:00Z'))
+    expect((await getSettings()).first_backup_at).toBe('2026-08-01T08:00:00.000Z')
   })
 
   it('holds spreadsheet-friendly CSV tables', async () => {

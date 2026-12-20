@@ -41,6 +41,7 @@ export function usePassport(): Passport | undefined {
             {
               preferences,
               lastBackupAt: settings.last_backup_at,
+              firstBackupAt: settings.first_backup_at,
               routine,
               exercises: library,
             },

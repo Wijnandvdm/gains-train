@@ -139,6 +139,8 @@ export type Settings = {
   depot_weeks: string[]
   /** When you last exported a backup (or the date of the backup you restored). */
   last_backup_at: string | null
+  /** When you first exported a backup (for the Safe and sound stamp); it never moves. */
+  first_backup_at: string | null
   /** Remind to back up after this many months without one; 0 = never. */
   backup_reminder_months: number
   /** When you last said "not now" to the reminder (it waits a week before asking again). */
