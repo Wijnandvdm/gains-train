@@ -281,6 +281,7 @@ async function backupToZip(backup: Backup): Promise<Uint8Array> {
     backup_reminder_months: text(s.backup_reminder_months),
     first_backup_at: text(s.first_backup_at),
     drop_sets: s.drop_sets,
+    calendar_view: s.calendar_view,
   }).map(([setting, value]) => ({ setting, value }))
 
   return zipSync({
@@ -505,6 +506,10 @@ async function zipToBackup(bytes: Uint8Array): Promise<Backup> {
         DEFAULT_SETTINGS.backup_reminder_months,
       drop_sets:
         setting.drop_sets === 'picked' || setting.drop_sets === 'all' ? setting.drop_sets : 'off',
+      calendar_view:
+        setting.calendar_view === 'week' || setting.calendar_view === 'year'
+          ? setting.calendar_view
+          : 'month',
     },
   }
 }

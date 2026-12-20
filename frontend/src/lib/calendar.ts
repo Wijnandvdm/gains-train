@@ -1,14 +1,10 @@
 /** Month grids for the calendar. Months are "YYYY-MM", days "YYYY-MM-DD" (local dates). */
-import { DATE_LOCALE, localDateString } from './format'
+import { DATE_LOCALE, localDateString, parseLocalDate } from './format'
 
 export type Month = string
 
 export function monthOf(isoDate: string): Month {
   return isoDate.slice(0, 7)
-}
-
-export function currentMonth(today = new Date()): Month {
-  return monthOf(localDateString(today))
 }
 
 function parts(month: Month): [number, number] {
@@ -52,6 +48,26 @@ const monthFormat = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'long', year: 
 export function monthLabel(month: Month): string {
   const [y, m] = parts(month)
   return monthFormat.format(new Date(y, m, 1))
+}
+
+const weekFormat = new Intl.DateTimeFormat(DATE_LOCALE, {
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+})
+
+/** The days of the week that starts on this Monday. */
+export function weekDays(monday: string): string[] {
+  const d = parseLocalDate(monday)
+  return Array.from({ length: 7 }, (_, i) =>
+    localDateString(new Date(d.getFullYear(), d.getMonth(), d.getDate() + i)),
+  )
+}
+
+/** "14 – 20 Sept 2026" for the week starting on this Monday. */
+export function weekLabel(monday: string): string {
+  const days = weekDays(monday)
+  return weekFormat.formatRange(parseLocalDate(days[0]!), parseLocalDate(days[6]!))
 }
 
 const shortMonthFormat = new Intl.DateTimeFormat(DATE_LOCALE, { month: 'short' })

@@ -13,7 +13,7 @@ import {
 } from '../data/backup'
 import { WEEKLY_TARGETS } from '../data/line'
 import { DEFAULT_SETTINGS } from '../data/db'
-import type { DropSets, ThemeChoice, WeightChange } from '../data/types'
+import type { CalendarView, DropSets, ThemeChoice, WeightChange } from '../data/types'
 import { formatClock, formatDay, plural } from '../lib/format'
 import { REST_CHOICES } from '../lib/rest'
 import { useGainsLine } from '../line'
@@ -87,6 +87,24 @@ export function SettingsPage() {
           as planned, from last time.
         </p>
         <DropSetsChoice mode={settings?.drop_sets ?? DEFAULT_SETTINGS.drop_sets} />
+      </Card>
+
+      <Card title="History">
+        <label className="flex items-center justify-between gap-3 text-sm">
+          Calendar
+          <select
+            value={settings?.calendar_view ?? DEFAULT_SETTINGS.calendar_view}
+            onChange={(e) => void updateSettings({ calendar_view: e.target.value as CalendarView })}
+            className="input w-auto py-1 text-base"
+          >
+            <option value="week">Week</option>
+            <option value="month">Month</option>
+            <option value="year">Year</option>
+          </select>
+        </label>
+        <p className="text-sm text-neutral-500">
+          How much the calendar in History shows at a time.
+        </p>
       </Card>
 
       <Card title="Weekly goal">

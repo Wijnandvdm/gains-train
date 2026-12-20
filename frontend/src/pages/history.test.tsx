@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StoredRoutine } from '../data/types'
+import { updateSettings } from '../data/db'
 import { formatDay } from '../lib/format'
 import { ROW, seedDevice, set, workout } from '../test/device'
 import { renderApp } from '../test/utils'
@@ -156,7 +157,7 @@ describe('calendar history', () => {
     const router = renderApp('/history?month=2006-03')
 
     await user.click(await screen.findByRole('button', { name: 'Today' }))
-    await waitFor(() => expect(router.state.location.search).toBe('?month=2026-09&day=2026-09-17'))
+    await waitFor(() => expect(router.state.location.search).toBe('?day=2026-09-17'))
     await waitFor(() => expect(day('2026-09-17')).toHaveAttribute('aria-pressed', 'true'))
     // On today, there's nowhere to jump to.
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull()
@@ -190,6 +191,63 @@ describe('calendar history', () => {
     await user.click(within(months(2006)).getByRole('button', { name: 'Jun' }))
     await waitFor(() => expect(router.state.location.search).toBe('?month=2006-06'))
     await shows(/june 2006/i)
+  })
+
+  it('can show a week at a time (a choice in Settings)', async () => {
+    await seed()
+    await updateSettings({ calendar_view: 'week' })
+    const user = userEvent.setup()
+    renderApp('/history')
+
+    // This week, today selected; its rides add up below.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /^14\s–\s20 Sept 2026, pick a month/ }),
+      ).toBeVisible(),
+    )
+    await waitFor(() => expect(day('2026-09-17')).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() => expect(screen.getByText('3 rides · 9 sets · 9 000 kg')).toBeVisible())
+    // Only its seven days (the 13th and 21st are in the weeks around it).
+    expect(
+      screen.queryByRole('button', { name: new RegExp(`^${formatDay('2026-09-13')}`) }),
+    ).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: new RegExp(`^${formatDay('2026-09-21')}`) }),
+    ).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: 'Previous week' }))
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: /^7\s–\s13 Sept 2026, pick a month/ }),
+      ).toBeVisible(),
+    )
+    await waitFor(() => expect(screen.getByText('No rides this week yet.')).toBeVisible())
+  })
+
+  it('can show a whole year (a choice in Settings)', async () => {
+    await seed()
+    await updateSettings({ calendar_view: 'year' })
+    const user = userEvent.setup()
+    const router = renderApp('/history')
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^2026, pick a year/ })).toBeVisible(),
+    )
+    await waitFor(() => expect(screen.getByText('4 rides · 12 sets · 12 000 kg')).toBeVisible())
+    // A day you trained, in its small month: tap it for its rides.
+    await user.click(day('2026-08-31'))
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: /Day2 · Back/ })).toHaveAttribute(
+        'href',
+        '/history/aug',
+      ),
+    )
+
+    // The year opens the years: pick one to show it.
+    await user.click(screen.getByRole('button', { name: /^2026, pick a year/ }))
+    await user.click(await screen.findByRole('button', { name: '2019' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?year=2019'))
+    await waitFor(() => expect(screen.getByText('No rides this year yet.')).toBeVisible())
   })
 
   it('opens on a specific day (e.g. coming back from a workout)', async () => {

@@ -126,6 +126,8 @@ export type ThemeChoice = 'phone' | 'light' | 'dark'
 export type WeightChange = 'ask' | 'keep' | 'never'
 /** Drop sets: off, only on the exercises you pick, or on every exercise (data/dropSets.ts). */
 export type DropSets = 'off' | 'picked' | 'all'
+/** How History's calendar shows your workouts: a week, a month or a whole year at a time. */
+export type CalendarView = 'week' | 'month' | 'year'
 
 export type Settings = {
   setup_completed_at: string | null
@@ -147,6 +149,7 @@ export type Settings = {
   backup_reminded_at: string | null
   /** Which exercises offer a drop set after each set (data/dropSets.ts). */
   drop_sets: DropSets
+  calendar_view: CalendarView
 }
 
 // --- Stats --------------------------------------------------------------------------------

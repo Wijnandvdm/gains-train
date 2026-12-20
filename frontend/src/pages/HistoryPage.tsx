@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import type { WorkoutSummary } from '../data/types'
+import type { CalendarView, WorkoutSummary } from '../data/types'
+import { DEFAULT_SETTINGS } from '../data/db'
+import { useSettings } from '../settings'
 import { LinePills, WeekMarker } from '../components/GainsLine'
 import { BackIcon } from '../components/icons'
 import { type GainsLine, nextMonday, onTheLine, previousMonday, weekOf } from '../data/line'
@@ -8,7 +10,6 @@ import { HISTORY } from '../copy'
 import { useGainsLine } from '../line'
 import { Spinner } from '../components/Spinner'
 import {
-  currentMonth,
   isValidMonth,
   type Month,
   monthGrid,
@@ -16,7 +17,9 @@ import {
   monthOf,
   monthRange,
   shiftMonth,
+  weekDays,
   weekdayLabels,
+  weekLabel,
   yearMonths,
 } from '../lib/calendar'
 import { formatDay, formatVolume, parseLocalDate, plural } from '../lib/format'
@@ -26,11 +29,15 @@ import type { WorkoutPrs } from '../workout/prs'
 import { PrCount } from '../components/workout/PrBadge'
 
 export function HistoryPage() {
-  // Month and selected day live in the URL, so "back" from a workout returns right here.
+  // The period and the selected day live in the URL, so "back" from a workout returns right
+  // here. A link with just a day (`?day=`) opens the period that day is in.
   const [params, setParams] = useSearchParams()
   const today = useToday()
-  const month: Month = isValidMonth(params.get('month')) ? params.get('month')! : currentMonth()
-  const { from, to } = monthRange(month)
+  const view: CalendarView = useSettings()?.calendar_view ?? DEFAULT_SETTINGS.calendar_view
+  const paramDay = params.get('day')
+  const anchor = paramDay && /^\d{4}-\d{2}-\d{2}$/.test(paramDay) ? paramDay : today
+  const period = periodOf(view, params, anchor)
+  const { from, to } = period
 
   const { data: workouts = [], isPending } = useWorkoutSummaries(from, to)
   const line = useGainsLine()
@@ -40,23 +47,24 @@ export function HistoryPage() {
     byDay.set(w.performed_on, [...(byDay.get(w.performed_on) ?? []), w])
   }
 
-  // Selected day: from the URL, else today (this month), else the month's latest workout.
-  const paramDay = params.get('day')
-  const selected =
-    paramDay && monthOf(paramDay) === month
-      ? paramDay
-      : monthOf(today) === month
-        ? today
-        : (workouts[0]?.performed_on ?? null)
-  // Tapping the month's name picks a month (then its year picks a year), instead of the days.
+  // Selected day: from the URL, else today (in this period), else the period's latest workout.
+  const within = (day: string | null) => day !== null && day >= from && day <= to
+  const selected = within(paramDay)
+    ? paramDay
+    : within(today)
+      ? today
+      : (workouts[0]?.performed_on ?? null)
+  // Tapping the period's name picks a month (then its year picks a year), instead of the days.
   const [picking, setPicking] = useState<Picking | null>(null)
 
-  function go(update: { month?: Month; day?: string | null }) {
+  /** Show another period (`[param, value]`, e.g. ['month', '2026-09']), or select a day. */
+  function go(update: { to?: [string, string]; day?: string }) {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)
-        if (update.month !== undefined) {
-          next.set('month', update.month)
+        if (update.to) {
+          for (const p of ['month', 'week', 'year']) next.delete(p)
+          next.set(...update.to)
           next.delete('day')
         }
         if (update.day) next.set('day', update.day)
@@ -64,6 +72,13 @@ export function HistoryPage() {
       },
       { replace: true },
     )
+  }
+  /** Open the month you picked: that month, its first week, or its year. */
+  function goToMonth(month: Month) {
+    setPicking(null)
+    if (view === 'week') go({ to: ['week', weekOf(`${month}-01`)] })
+    else if (view === 'year') go({ to: ['year', month.slice(0, 4)] })
+    else go({ to: ['month', month] })
   }
 
   const finished = workouts.filter((w) => w.status === 'completed')
@@ -80,7 +95,7 @@ export function HistoryPage() {
             className="btn py-1"
             onClick={() => {
               setPicking(null)
-              go({ month: monthOf(today), day: today })
+              setParams({ day: today }, { replace: true }) // the period today is in
             }}
           >
             Today
@@ -94,44 +109,65 @@ export function HistoryPage() {
         {picking ? (
           <MonthPicker
             picking={picking}
-            month={month}
+            month={period.month}
             today={today}
             onPicking={setPicking}
-            onPick={(m) => {
-              setPicking(null)
-              go({ month: m })
-            }}
+            onPick={goToMonth}
+            onYear={
+              view === 'year'
+                ? (year) => {
+                    setPicking(null)
+                    go({ to: ['year', String(year)] })
+                  }
+                : undefined
+            }
           />
         ) : (
           <>
             <div className="flex items-center justify-between">
-              <Arrow label="Previous month" onClick={() => go({ month: shiftMonth(month, -1) })} />
+              <Arrow label={`Previous ${view}`} onClick={() => go({ to: period.shift(-1) })} />
               <h2 aria-live="polite">
                 <button
                   type="button"
-                  className="rounded-lg px-2 py-1 font-semibold capitalize hover:bg-neutral-100 dark:hover:bg-neutral-800"
-                  aria-label={`${monthLabel(month)}, pick a month`}
-                  onClick={() => setPicking({ year: Number(month.slice(0, 4)) })}
+                  className="rounded-lg px-2 py-1 font-semibold capitalize tabular-nums hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  aria-label={`${period.label}, pick a ${view === 'year' ? 'year' : 'month'}`}
+                  onClick={() =>
+                    setPicking(
+                      view === 'year'
+                        ? { years: yearsPage(Number(period.month.slice(0, 4)), today) }
+                        : { year: Number(period.month.slice(0, 4)) },
+                    )
+                  }
                 >
-                  {monthLabel(month)}
+                  {period.label}
                 </button>
               </h2>
               <Arrow
-                label="Next month"
+                label={`Next ${view}`}
                 next
-                disabled={month >= currentMonth()}
-                onClick={() => go({ month: shiftMonth(month, 1) })}
+                disabled={to >= today}
+                onClick={() => go({ to: period.shift(1) })}
               />
             </div>
 
-            <CalendarGrid
-              month={month}
-              byDay={byDay}
-              selected={selected}
-              today={today}
-              line={line}
-              onSelect={(day) => go({ day })}
-            />
+            {view === 'year' ? (
+              <YearGrid
+                year={Number(from.slice(0, 4))}
+                byDay={byDay}
+                selected={selected}
+                today={today}
+                onSelect={(day) => go({ day })}
+              />
+            ) : (
+              <CalendarGrid
+                weeks={view === 'week' ? [weekDays(from)] : monthGrid(period.month)}
+                byDay={byDay}
+                selected={selected}
+                today={today}
+                line={line}
+                onSelect={(day) => go({ day })}
+              />
+            )}
           </>
         )}
       </div>
@@ -142,7 +178,7 @@ export function HistoryPage() {
         <>
           <p className="text-sm text-neutral-500">
             {finished.length === 0
-              ? 'No rides this month yet.'
+              ? `No rides this ${view} yet.`
               : `${finished.length} ${finished.length === 1 ? 'ride' : 'rides'} · ${sets} sets · ${formatVolume(volume)}`}
           </p>
           {selected && (
@@ -158,6 +194,53 @@ export function HistoryPage() {
       )}
     </section>
   )
+}
+
+/**
+ * The period the calendar shows: from the URL (`month`, `week` or `year`), else the one the
+ * anchor day is in. With its first and last day, its name, a month in it (for the picker),
+ * and the URL of the period before or after.
+ */
+function periodOf(view: CalendarView, params: URLSearchParams, anchor: string) {
+  if (view === 'week') {
+    const param = params.get('week')
+    const monday = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? weekOf(param) : weekOf(anchor)
+    const days = weekDays(monday)
+    return {
+      from: monday,
+      to: days[6]!,
+      label: weekLabel(monday),
+      month: monthOf(monday),
+      shift: (by: number): [string, string] => [
+        'week',
+        by < 0 ? previousMonday(monday) : nextMonday(monday),
+      ],
+    }
+  }
+  if (view === 'year') {
+    const param = params.get('year')
+    const year = param && /^\d{4}$/.test(param) ? Number(param) : Number(anchor.slice(0, 4))
+    return {
+      from: `${year}-01-01`,
+      to: `${year}-12-31`,
+      label: String(year),
+      month: `${year}-01`,
+      shift: (by: number): [string, string] => ['year', String(year + by)],
+    }
+  }
+  const month: Month = isValidMonth(params.get('month')) ? params.get('month')! : monthOf(anchor)
+  return {
+    ...monthRange(month),
+    label: monthLabel(month),
+    month,
+    shift: (by: number): [string, string] => ['month', shiftMonth(month, by)],
+  }
+}
+
+/** The page of twelve years that a year is on: the last page ends this year. */
+function yearsPage(year: number, today: string): number {
+  const thisYear = Number(today.slice(0, 4))
+  return thisYear - 11 - Math.floor((thisYear - year) / 12) * 12
 }
 
 /** The month picker shows a year's months, or (from its year) twelve years to pick from. */
@@ -199,12 +282,15 @@ function MonthPicker({
   today,
   onPicking,
   onPick,
+  onYear,
 }: {
   picking: Picking
   month: Month
   today: string
   onPicking: (picking: Picking) => void
   onPick: (month: Month) => void
+  /** Picking a year opens it (the year view), instead of its months. */
+  onYear?: (year: number) => void
 }) {
   const thisYear = Number(today.slice(0, 4))
   const cell = (pressed: boolean) =>
@@ -225,9 +311,7 @@ function MonthPicker({
             className="rounded-lg px-2 py-1 font-semibold tabular-nums hover:bg-neutral-100 dark:hover:bg-neutral-800"
             aria-label={`${year}, pick a year`}
             // Pages of twelve years, the last one ending this year.
-            onClick={() =>
-              onPicking({ years: thisYear - 11 - Math.floor((thisYear - year) / 12) * 12 })
-            }
+            onClick={() => onPicking({ years: yearsPage(year, today) })}
           >
             {year}
           </button>
@@ -279,7 +363,7 @@ function MonthPicker({
             type="button"
             aria-pressed={String(y) === month.slice(0, 4)}
             disabled={y > thisYear}
-            onClick={() => onPicking({ year: y })}
+            onClick={() => (onYear ? onYear(y) : onPicking({ year: y }))}
             className={cell(String(y) === month.slice(0, 4))}
           >
             {y}
@@ -291,14 +375,15 @@ function MonthPicker({
 }
 
 function CalendarGrid({
-  month,
+  weeks,
   byDay,
   selected,
   today,
   line,
   onSelect,
 }: {
-  month: Month
+  /** Weeks of days, Monday first (null pads the days outside a month). */
+  weeks: (string | null)[][]
   byDay: Map<string, WorkoutSummary[]>
   selected: string | null
   today: string
@@ -326,7 +411,7 @@ function CalendarGrid({
         </tr>
       </thead>
       <tbody>
-        {monthGrid(month).map((week, w) => (
+        {weeks.map((week, w) => (
           <tr key={w}>
             {week.map((day, i) => {
               if (!day) return <td key={i} />
@@ -381,6 +466,86 @@ function CalendarGrid({
         ))}
       </tbody>
     </table>
+  )
+}
+
+/** A whole year: twelve small months, the days you trained filled in. Tap a day for its rides. */
+function YearGrid({
+  year,
+  byDay,
+  selected,
+  today,
+  onSelect,
+}: {
+  year: number
+  byDay: Map<string, WorkoutSummary[]>
+  selected: string | null
+  today: string
+  onSelect: (day: string) => void
+}) {
+  const weekdays = weekdayLabels()
+  return (
+    <div className="grid grid-cols-3 gap-x-3 gap-y-4">
+      {yearMonths(year).map(({ month, label }) => (
+        <table key={month} className="w-full table-fixed border-separate border-spacing-0">
+          <caption className="pb-1 text-left text-xs font-semibold">{label}</caption>
+          <thead>
+            <tr>
+              {weekdays.map((d) => (
+                <th
+                  key={d.long}
+                  scope="col"
+                  abbr={d.long}
+                  className="text-[9px] font-normal text-neutral-500"
+                >
+                  {d.short}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {monthGrid(month).map((week, w) => (
+              <tr key={w}>
+                {week.map((day, i) => {
+                  if (!day) return <td key={i} />
+                  const dayWorkouts = byDay.get(day) ?? []
+                  const trained = dayWorkouts.length > 0
+                  const isSelected = day === selected
+                  const isToday = day === today
+                  const label = [
+                    formatDay(day),
+                    isToday ? 'today' : null,
+                    dayWorkouts.map((w) => w.name ?? 'Workout').join(', ') || 'no workout',
+                  ]
+                    .filter(Boolean)
+                    .join(': ')
+                  return (
+                    <td key={i} className="p-0">
+                      <button
+                        type="button"
+                        aria-label={label}
+                        aria-pressed={isSelected}
+                        disabled={day > today && !trained}
+                        onClick={() => onSelect(day)}
+                        className={`grid h-5 w-full place-items-center rounded text-[10px] tabular-nums disabled:opacity-30 ${
+                          isSelected
+                            ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900'
+                            : trained
+                              ? 'bg-done-600 font-semibold text-white dark:bg-done-700'
+                              : ''
+                        } ${isToday && !isSelected ? 'font-bold underline' : ''}`}
+                      >
+                        {parseLocalDate(day).getDate()}
+                      </button>
+                    </td>
+                  )
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ))}
+    </div>
   )
 }
 
