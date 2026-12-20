@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.13.0] - 2026-12-20
+
 ### Added
 
 - History's calendar can show a week or a whole year at a time, besides a month: choose it in
