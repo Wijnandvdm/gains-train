@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-20
+
 ### Added
 
 - Supersets, for those who want them: switch on "Offer supersets" in Settings, then link an
