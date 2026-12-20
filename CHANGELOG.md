@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.12.1] - 2026-12-20
+
 ### Fixed
 
 - The Safe and sound stamp no longer jumps to the front of your passport, as if newly earned,
