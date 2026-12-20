@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import type { WorkoutSummary } from '../data/types'
 import { LinePills, WeekMarker } from '../components/GainsLine'
@@ -16,6 +17,7 @@ import {
   monthRange,
   shiftMonth,
   weekdayLabels,
+  yearMonths,
 } from '../lib/calendar'
 import { formatDay, formatVolume, parseLocalDate, plural } from '../lib/format'
 import { useToday } from '../lib/today'
@@ -38,12 +40,16 @@ export function HistoryPage() {
     byDay.set(w.performed_on, [...(byDay.get(w.performed_on) ?? []), w])
   }
 
-  // Selected day: from the URL, else the latest workout this month, else today.
+  // Selected day: from the URL, else today (this month), else the month's latest workout.
   const paramDay = params.get('day')
   const selected =
     paramDay && monthOf(paramDay) === month
       ? paramDay
-      : (workouts[0]?.performed_on ?? (monthOf(today) === month ? today : null))
+      : monthOf(today) === month
+        ? today
+        : (workouts[0]?.performed_on ?? null)
+  // Tapping the month's name picks a month (then its year picks a year), instead of the days.
+  const [picking, setPicking] = useState<Picking | null>(null)
 
   function go(update: { month?: Month; day?: string | null }) {
     setParams(
@@ -68,8 +74,15 @@ export function HistoryPage() {
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">History</h1>
-        {month !== currentMonth() && (
-          <button type="button" className="btn py-1" onClick={() => go({ month: currentMonth() })}>
+        {(selected !== today || picking) && (
+          <button
+            type="button"
+            className="btn py-1"
+            onClick={() => {
+              setPicking(null)
+              go({ month: monthOf(today), day: today })
+            }}
+          >
             Today
           </button>
         )}
@@ -78,39 +91,49 @@ export function HistoryPage() {
       {line && <LinePills line={line} />}
 
       <div className="card flex flex-col gap-3 p-3">
-        <div className="flex items-center justify-between">
-          <button
-            type="button"
-            className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100 dark:hover:bg-neutral-800"
-            aria-label="Previous month"
-            onClick={() => go({ month: shiftMonth(month, -1) })}
-          >
-            <BackIcon />
-          </button>
-          <h2 className="font-semibold capitalize" aria-live="polite">
-            {monthLabel(month)}
-          </h2>
-          <button
-            type="button"
-            className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100 disabled:opacity-30 dark:hover:bg-neutral-800"
-            aria-label="Next month"
-            disabled={month >= currentMonth()}
-            onClick={() => go({ month: shiftMonth(month, 1) })}
-          >
-            <span className="block -scale-x-100">
-              <BackIcon />
-            </span>
-          </button>
-        </div>
+        {picking ? (
+          <MonthPicker
+            picking={picking}
+            month={month}
+            today={today}
+            onPicking={setPicking}
+            onPick={(m) => {
+              setPicking(null)
+              go({ month: m })
+            }}
+          />
+        ) : (
+          <>
+            <div className="flex items-center justify-between">
+              <Arrow label="Previous month" onClick={() => go({ month: shiftMonth(month, -1) })} />
+              <h2 aria-live="polite">
+                <button
+                  type="button"
+                  className="rounded-lg px-2 py-1 font-semibold capitalize hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                  aria-label={`${monthLabel(month)}, pick a month`}
+                  onClick={() => setPicking({ year: Number(month.slice(0, 4)) })}
+                >
+                  {monthLabel(month)}
+                </button>
+              </h2>
+              <Arrow
+                label="Next month"
+                next
+                disabled={month >= currentMonth()}
+                onClick={() => go({ month: shiftMonth(month, 1) })}
+              />
+            </div>
 
-        <CalendarGrid
-          month={month}
-          byDay={byDay}
-          selected={selected}
-          today={today}
-          line={line}
-          onSelect={(day) => go({ day })}
-        />
+            <CalendarGrid
+              month={month}
+              byDay={byDay}
+              selected={selected}
+              today={today}
+              line={line}
+              onSelect={(day) => go({ day })}
+            />
+          </>
+        )}
       </div>
 
       {isPending ? (
@@ -134,6 +157,136 @@ export function HistoryPage() {
         </>
       )}
     </section>
+  )
+}
+
+/** The month picker shows a year's months, or (from its year) twelve years to pick from. */
+type Picking = { year: number } | { years: number }
+
+function Arrow({
+  label,
+  next = false,
+  disabled = false,
+  onClick,
+}: {
+  label: string
+  next?: boolean
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-100 disabled:opacity-30 dark:hover:bg-neutral-800"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <span className={`block ${next ? '-scale-x-100' : ''}`}>
+        <BackIcon />
+      </span>
+    </button>
+  )
+}
+
+/**
+ * Jump to another month: the months of a year (arrows for the year before and after), or tap
+ * the year for twelve years at a time. Nothing after this month.
+ */
+function MonthPicker({
+  picking,
+  month,
+  today,
+  onPicking,
+  onPick,
+}: {
+  picking: Picking
+  month: Month
+  today: string
+  onPicking: (picking: Picking) => void
+  onPick: (month: Month) => void
+}) {
+  const thisYear = Number(today.slice(0, 4))
+  const cell = (pressed: boolean) =>
+    `h-11 rounded-lg text-sm tabular-nums transition disabled:opacity-30 ${
+      pressed
+        ? 'bg-neutral-900 text-white dark:bg-neutral-100 dark:text-neutral-900'
+        : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'
+    }`
+
+  if ('year' in picking) {
+    const { year } = picking
+    return (
+      <>
+        <div className="flex items-center justify-between">
+          <Arrow label="Previous year" onClick={() => onPicking({ year: year - 1 })} />
+          <button
+            type="button"
+            className="rounded-lg px-2 py-1 font-semibold tabular-nums hover:bg-neutral-100 dark:hover:bg-neutral-800"
+            aria-label={`${year}, pick a year`}
+            // Pages of twelve years, the last one ending this year.
+            onClick={() =>
+              onPicking({ years: thisYear - 11 - Math.floor((thisYear - year) / 12) * 12 })
+            }
+          >
+            {year}
+          </button>
+          <Arrow
+            label="Next year"
+            next
+            disabled={year >= thisYear}
+            onClick={() => onPicking({ year: year + 1 })}
+          />
+        </div>
+        <div className="grid grid-cols-3 gap-1" role="group" aria-label={`Months of ${year}`}>
+          {yearMonths(year).map((m) => (
+            <button
+              key={m.month}
+              type="button"
+              aria-pressed={m.month === month}
+              disabled={m.month > monthOf(today)}
+              onClick={() => onPick(m.month)}
+              className={`${cell(m.month === month)} ${m.month === monthOf(today) && m.month !== month ? 'font-bold underline decoration-2 underline-offset-4' : ''}`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+      </>
+    )
+  }
+
+  const from = picking.years
+  const years = Array.from({ length: 12 }, (_, i) => from + i)
+  return (
+    <>
+      <div className="flex items-center justify-between">
+        <Arrow label="Earlier years" onClick={() => onPicking({ years: from - 12 })} />
+        <h2 className="font-semibold tabular-nums">
+          {from} – {from + 11}
+        </h2>
+        <Arrow
+          label="Later years"
+          next
+          disabled={from + 11 >= thisYear}
+          onClick={() => onPicking({ years: from + 12 })}
+        />
+      </div>
+      <div className="grid grid-cols-3 gap-1" role="group" aria-label="Years">
+        {years.map((y) => (
+          <button
+            key={y}
+            type="button"
+            aria-pressed={String(y) === month.slice(0, 4)}
+            disabled={y > thisYear}
+            onClick={() => onPicking({ year: y })}
+            className={cell(String(y) === month.slice(0, 4))}
+          >
+            {y}
+          </button>
+        ))}
+      </div>
+    </>
   )
 }
 

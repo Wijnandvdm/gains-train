@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- History's calendar travels in time: tap the month's name to pick another month, and the
+  year at the top for another year. "Today" brings you straight back, wherever you are.
+
+### Changed
+
+- History opens on today, also when you trained earlier in the month.
+
 ## [1.11.0] - 2026-12-19
 
 ### Added
