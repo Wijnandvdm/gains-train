@@ -8,6 +8,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- History's calendar can show a week or a whole year at a time, besides a month: choose it in
+  Settings → History. The year shows twelve small months with the days you trained filled in.
+
 ## [1.12.1] - 2026-12-20
 
 ### Fixed
