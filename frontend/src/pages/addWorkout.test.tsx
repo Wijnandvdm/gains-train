@@ -47,7 +47,8 @@ describe('adding a workout from memory', () => {
     })
     // Every set counts as done, on that day.
     expect(added.exercises[0]!.sets.map((s) => s.completed_at?.slice(0, 10))).toEqual([DAY, DAY])
-    expect(await screen.findByText('Day2 · Back & Triceps')).toBeVisible()
+    // Re-queried until History has settled: its first render gets replaced once the data loads.
+    await waitFor(() => expect(screen.getByText('Day2 · Back & Triceps')).toBeVisible())
   })
 
   it('starts empty: you add the exercises, and nothing is saved when you go back', async () => {

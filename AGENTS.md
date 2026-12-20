@@ -1,2 +1,5 @@
 - Keep It Simple Stupid (KISS): build the simplest thing that works, and nothing for cases that don't exist yet. No over-engineering!
-- Screen tests: the app shows its data a moment after every render, click and save (it loads from the database), so look things up with `await findBy…` or `waitFor`, never with a bare `getBy…` straight after one, and wait until the screen has settled (the card shows its final numbers) before the next click.
+- Screen tests: the app loads its data from the database a moment after every render, click, save and navigation, and may replace elements while it does. So:
+  - Never `getBy…` straight after one of those; use `await findBy…` or `waitFor`.
+  - Never assert on an element found earlier (also not one from `await findBy…`): it may have been replaced. Put the lookup inside the assertion, inside `waitFor`: `await waitFor(() => expect(screen.getByText('…')).toBeVisible())`.
+  - Before the next click, wait until the screen has settled: assert in `waitFor` on its final content (e.g. the card shows its final numbers), not just that an element exists.
