@@ -3,8 +3,14 @@ import type { UserEvent } from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { expect, vi } from 'vitest'
 import type { ExerciseSummary } from '../data/types'
-import { routes } from '../routes'
+import { lazyPage, routes } from '../routes'
 import { libraryExercise } from './library'
+
+// The screens the app loads only when first opened (see routes.tsx) load now, as a test file
+// imports this one: the first load of one, with the whole suite running, took over 10s, and the
+// router keeps showing the old screen meanwhile, so a test waiting for the new one timed out.
+// (Not in setup.ts: that runs before a test file's vi.mock, which would then miss them.)
+await Promise.all(Object.values(lazyPage).map((load) => load()))
 
 /** Renders the real app routes at `path`. Seed the device first (see ./device). */
 export function renderApp(path: string) {
