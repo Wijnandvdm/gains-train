@@ -8,6 +8,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- Two new holiday stamps: Last train of the year, for a workout on 31 December, and Through the
+  tunnel, for a workout on 31 December and on the next day, 1 January.
+
+### Changed
+
+- The Christmas stamp is now called Liftmas.
+
 ## [1.14.0] - 2026-12-20
 
 ### Added

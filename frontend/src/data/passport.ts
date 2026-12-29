@@ -441,10 +441,17 @@ const HOLIDAYS: {
   },
   {
     id: 'christmas',
-    title: 'Christmas',
-    badge: 'Xmas',
+    title: 'Liftmas',
+    badge: 'Lift',
     rule: 'A workout on Christmas Day or Boxing Day.',
     on: (d) => monthDay(d) === '12-25' || monthDay(d) === '12-26',
+  },
+  {
+    id: 'last-train',
+    title: 'Last train of the year',
+    badge: 'Last',
+    rule: 'A workout on 31 December: you caught the last train of the year.',
+    on: (d) => monthDay(d) === '12-31',
   },
   {
     id: 'leap-day',
@@ -704,6 +711,12 @@ export function passport(
       trainedOn.has(`${yearOf(d)}-12-24`) &&
       trainedOn.has(`${yearOf(d)}-12-25`),
   )
+  // Through the tunnel: 31 December and the next 1 January, from one year into the next
+  // (stamped on the 1st)
+  const tunnel = perDay(
+    done,
+    (d) => monthDay(d) === '01-01' && trainedOn.has(`${yearOf(d) - 1}-12-31`),
+  )
   const holidays = [
     ...HOLIDAYS.map((h) =>
       again('holiday', h.id, h.title, h.rule, perDay(done, h.on), { badge: h.badge }),
@@ -715,6 +728,14 @@ export function passport(
       'A workout on each of 24, 25 and 26 December: all of Christmas on the rails.',
       polar,
       { badge: 'Polar', unit: 'express' },
+    ),
+    again(
+      'holiday',
+      'tunnel',
+      'Through the tunnel',
+      'A workout on 31 December and on the next day, 1 January: riding from one year into the next.',
+      tunnel,
+      { badge: 'Tunnel' },
     ),
     again(
       'holiday',

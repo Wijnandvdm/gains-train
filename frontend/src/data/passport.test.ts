@@ -115,7 +115,7 @@ describe('the passport', () => {
 
   it('has every stamp still to earn on day one', () => {
     const p = passport([], LINE, LIB)
-    expect(p.stamps).toHaveLength(90)
+    expect(p.stamps).toHaveLength(92)
     expect(earned(p)).toEqual([])
   })
 })
@@ -675,6 +675,18 @@ describe('the stamps you can earn again', () => {
     )
     expect(counted(p, 'holiday').filter((s) => s.startsWith('holiday-polar'))).toEqual([
       'holiday-polar-express 2025-12-26 2025-12-26 ×1 (last 2025-12-26)',
+    ])
+  })
+
+  it('stamps the last train of the year, and riding through the tunnel', () => {
+    const p = passport(
+      ['2025-12-31', '2026-01-01', '2026-12-31', '2027-01-02'].map((d) => ride(d, d, [[50, 10]])), // 2026 into 2027 misses the 1st
+      LINE,
+      LIB,
+    )
+    expect(counted(p, 'holiday').filter((s) => /last-train|tunnel/.test(s))).toEqual([
+      'holiday-last-train 2025-12-31 2025-12-31 ×2 (last 2026-12-31)',
+      'holiday-tunnel 2026-01-01 2026-01-01 ×1 (last 2026-01-01)',
     ])
   })
 
