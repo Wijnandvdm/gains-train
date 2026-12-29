@@ -13,7 +13,7 @@ import { WorkoutPage } from './pages/WorkoutPage'
 
 // Screens you rarely open (setup, settings, the routine editor, the privacy policy) load when first opened, so the
 // app starts with just the everyday screens.
-const lazyPage = {
+export const lazyPage = {
   setup: async () => ({ Component: (await import('./pages/SetupPage')).SetupPage }),
   routine: async () => ({ Component: (await import('./pages/RoutinePage')).RoutinePage }),
   settings: async () => ({ Component: (await import('./pages/SettingsPage')).SettingsPage }),
