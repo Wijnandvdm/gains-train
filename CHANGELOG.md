@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+## [1.15.0] - 2026-12-29
+
 ### Added
 
 - Two new holiday stamps: Last train of the year, for a workout on 31 December, and Through the
