@@ -97,7 +97,9 @@ export function Passport() {
   const [open, setOpen] = useState<string | null>(null) // the stamp explained
   if (!data) return null
   const list = { data, open, onOpen: (id: string) => setOpen(open === id ? null : id) }
-  const earned = data.stamps.filter((s) => s.earnedOn)
+  // Counted like End of the line: the stamp-collection stamps are about your stamps, not part of them.
+  const counted = data.stamps.filter((s) => s.kind !== 'collection')
+  const earned = counted.filter((s) => s.earnedOn)
 
   return (
     <section aria-labelledby="passport-heading" className="card flex flex-col gap-3 p-3">
@@ -106,7 +108,7 @@ export function Passport() {
           Passport
         </h2>
         <span className="text-sm text-neutral-500">
-          {earned.length} of {data.stamps.length} stamps
+          {earned.length} of {counted.length} stamps
         </span>
       </div>
 

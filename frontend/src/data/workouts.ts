@@ -384,6 +384,27 @@ export async function finishWorkout(workoutId: string, endedAt = new Date().toIS
   })
 }
 
+/** A workout with no set ticked off for this long (or no start, before the first) finishes itself. */
+const IDLE_MINUTES = 30
+
+/**
+ * Finishes the workout in progress when it's been idle for IDLE_MINUTES: you forgot to tap
+ * Finish. It finishes at its last set, not now, so its time stays what you trained; with no set
+ * ticked off at all there's nothing to keep, so it's discarded.
+ */
+export async function finishIdleWorkout(now = Date.now()): Promise<void> {
+  const w = await activeWorkout()
+  if (!w?.started_at) return
+  const sets = w.exercises
+    .flatMap((we) => we.sets.map((s) => s.completed_at))
+    .filter((t) => t !== null)
+    .map((t) => Date.parse(t))
+  const last = Math.max(Date.parse(w.started_at), ...sets)
+  if (now - last < IDLE_MINUTES * 60_000) return
+  if (sets.length === 0) await deleteWorkout(w.id)
+  else await finishWorkout(w.id, new Date(Math.max(...sets)).toISOString())
+}
+
 export async function updateWorkout(
   workoutId: string,
   patch: Partial<Pick<StoredWorkout, 'name' | 'notes' | 'performed_on'>>,

@@ -20,7 +20,7 @@ describe('the passport', () => {
     // Rides 1 and 10, and (ten days in a row) the Express stamps for 3, 5 and 7 days and the
     // Weekend express (Saturday 15 and Sunday 16 August). And 7 rides in the first week with a
     // goal of 3: bonus rides for Ticket to ride, Two-way ticket and Overbooked.
-    expect(within(passport).getByText('9 of 92 stamps')).toBeVisible()
+    expect(within(passport).getByText('9 of 87 stamps')).toBeVisible()
     expect(
       within(passport).getByRole('img', {
         name: `Regular commuter (10 finished workouts), earned ${formatShortDay('2026-08-19')}`,

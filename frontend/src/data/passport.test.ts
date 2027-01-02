@@ -269,17 +269,37 @@ describe('the stamps you can earn again', () => {
     expect(p.stamps.find((s) => s.id === 'hours-night-week')!.detail).toMatch(/2 workouts/)
   })
 
-  it('stamps workouts of two hours or more', () => {
-    const long = (id: string, start: string, end: string | null) =>
-      workout({ id, performed_on: start.slice(0, 10), started_at: start, ended_at: end }, [
-        ['Rows', [set(`${id}-s`, `${id}-we`, 1, 50, 10)]],
+  it('stamps workouts of two hours or more, training all along', () => {
+    /** A workout from `start` to `end`, with a set `every` minutes from the start. */
+    const long = (id: string, start: string, end: string | null, every = 10, skip?: number) => {
+      const times: string[] = []
+      for (let t = Date.parse(start); t <= Date.parse(end ?? start); t += every * 60_000) {
+        if (t !== skip) times.push(new Date(t).toISOString())
+      }
+      return workout({ id, performed_on: start.slice(0, 10), started_at: start, ended_at: end }, [
+        [
+          'Rows',
+          times.map((at, i) => set(`${id}-${i}`, `${id}-we`, i + 1, 50, 10, { completed_at: at })),
+        ],
       ])
+    }
+    const forgot = long('forgot', '2026-09-05T17:00:00Z', '2026-09-05T18:00:00Z')
+    forgot.ended_at = '2026-09-05T23:00:00Z' // an hour of sets, then no "Finish workout" until late
     const p = passport(
       [
         long('short', '2026-09-01T17:00:00Z', '2026-09-01T18:30:00Z'),
         long('just', '2026-09-02T17:00:00Z', '2026-09-02T19:00:00Z'), // exactly two hours
-        long('epic', '2026-09-03T17:00:00Z', '2026-09-03T20:15:00Z'),
+        long('epic', '2026-09-03T17:00:00Z', '2026-09-03T20:15:00Z', 5),
         long('no-end', '2026-09-04T17:00:00Z', null), // no finish time known
+        forgot,
+        // A set missing at 18:00: 20 minutes without one, so two stretches of an hour
+        long(
+          'break',
+          '2026-09-06T17:00:00Z',
+          '2026-09-06T19:00:00Z',
+          10,
+          Date.parse('2026-09-06T18:00:00Z'),
+        ),
       ],
       LINE,
       LIB,

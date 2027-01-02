@@ -184,8 +184,10 @@ const GEAR: {
 const GEAR_EVERY = 10
 /** Railway roundhouse: this many weeks in a row parked in the depot. */
 const ROUNDHOUSE_WEEKS = 4
-/** Marathon line: a workout at least this long, start to finish. */
+/** Marathon line: a workout at least this long, start to finish… */
 const MARATHON_HOURS = 2
+/** …with at most this long between sets (not a workout you forgot to finish). */
+const MARATHON_GAP_MINUTES = 10
 /** Stamp collection: stamps for how many other stamps you have ("all", or all but `minus`). */
 const COLLECTION: { goal: number | 'all'; minus?: number; title: string }[] = [
   { goal: 10, title: 'Trainspotter' },
@@ -619,14 +621,24 @@ export function passport(
   const lunch = startedBetween(11 * 60 + 30, 13 * 60 + 30) // Lunch break line
   const rushHour = startedBetween(17 * 60, 20 * 60, true) // Rush hour: commuters, so weekdays
 
-  // Marathon line: long workouts (only those with a start and an end time)
-  const marathons = workoutsWhere(
-    done,
-    (w) =>
-      !!w.started_at &&
-      !!w.ended_at &&
-      Date.parse(w.ended_at) - Date.parse(w.started_at) >= MARATHON_HOURS * 3_600_000,
-  )
+  // Marathon line: long workouts, training all along: from the start, set after set, to the
+  // finish, never more than MARATHON_GAP_MINUTES apart (only workouts with a start and an end)
+  const marathons = workoutsWhere(done, (w) => {
+    if (!w.started_at || !w.ended_at) return false
+    const times = [
+      w.started_at,
+      ...w.exercises.flatMap((we) => we.sets.map((s) => s.completed_at)),
+      w.ended_at,
+    ]
+      .filter((t) => t !== null)
+      .map((t) => Date.parse(t))
+      .sort((a, b) => a - b)
+    let from = times[0]!
+    return times.some((t, i) => {
+      if (i > 0 && t - times[i - 1]! > MARATHON_GAP_MINUTES * 60_000) from = t
+      return t - from >= MARATHON_HOURS * 3_600_000
+    })
+  })
 
   // Express: each run of days in a row counts once per stamp it reaches
   const runs = runsOfDays(done)
@@ -1089,7 +1101,7 @@ export function passport(
       'hours',
       'marathon',
       'Marathon line',
-      `A workout of ${MARATHON_HOURS} hours or more, from start to finish.`,
+      `A workout of ${MARATHON_HOURS} hours or more, training all along: never more than ${MARATHON_GAP_MINUTES} minutes between sets.`,
       marathons,
       { badge: `${MARATHON_HOURS}h+`, unit: 'marathon' },
     ),
