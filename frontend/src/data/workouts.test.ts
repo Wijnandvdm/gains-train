@@ -8,6 +8,7 @@ import {
   addExercise,
   deleteSet,
   exerciseSessions,
+  finishIdleWorkout,
   finishWorkout,
   getWorkout,
   isPerformed,
@@ -107,6 +108,30 @@ describe('workouts on the device', () => {
       'felt strong',
       '2026-09-24',
     ])
+  })
+
+  it('finishes a workout left idle for 30 minutes at its last set, or discards it when empty', async () => {
+    const at = (time: string) => Date.parse(`2026-09-25T${time}:00Z`)
+    // Started 18:00, sets ticked off at 18:05 and 18:20 (the third was never ticked off).
+    const id = await start()
+    const we = await addExercise(id, 'Seated_Leg_Curl')
+    await saveSet(id, set('s1', we, 1))
+    await saveSet(id, set('s2', we, 2, { completed_at: '2026-09-25T18:20:00Z' }))
+    await saveSet(id, set('s3', we, 3, { completed_at: null }))
+    await finishIdleWorkout(at('18:49')) // 29 minutes since the last set: still going
+    expect((await getWorkout(id))!.status).toBe('in_progress')
+    await finishIdleWorkout(at('18:50'))
+    expect(await getWorkout(id)).toMatchObject({
+      status: 'completed',
+      ended_at: '2026-09-25T18:20:00.000Z',
+    })
+
+    // No set ticked off: 30 minutes after the start, gone.
+    const empty = await start()
+    await finishIdleWorkout(at('18:29'))
+    expect(await activeWorkout()).toMatchObject({ id: empty })
+    await finishIdleWorkout(at('18:30'))
+    expect(await getWorkout(empty)).toBeUndefined()
   })
 
   it('lists history newest first, by date range', async () => {

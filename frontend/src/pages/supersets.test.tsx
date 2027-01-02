@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { StoredRoutine } from '../data/types'
@@ -42,7 +42,7 @@ describe('supersets', () => {
   it('are nowhere until you switch them on in Settings', async () => {
     await seedDevice({ routine: routine(true), workouts: [LAST] })
     const user = userEvent.setup()
-    const router = renderApp('/workout')
+    renderApp('/workout')
 
     // Not even a routine's links count: one exercise after the other, as usual.
     await done(user, ROW.name, '1 of 2')
@@ -52,8 +52,14 @@ describe('supersets', () => {
     })
     expect(screen.queryByRole('button', { name: LINK })).toBeNull()
 
-    await router.navigate('/routine')
-    await screen.findByRole('button', { name: 'Save routine' })
+    // The editor, opened on its own (not navigated to, mid-workout: that navigation was
+    // sometimes dropped in a full test run, leaving the workout on screen).
+    cleanup()
+    renderApp('/routine')
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Save routine' })).toBeVisible()
+      expect(screen.getByText(PULLDOWN.name)).toBeVisible()
+    })
     expect(screen.queryByRole('button', { name: LINK })).toBeNull()
   })
 

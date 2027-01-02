@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { Link, Navigate, NavLink, Outlet } from 'react-router-dom'
+import { finishIdleWorkout } from '../data/workouts'
 import { useSettings } from '../settings'
 import { ChartIcon, DumbbellIcon, GearIcon, HistoryIcon, ListIcon } from './icons'
 import { TrainLogo } from './TrainLogo'
@@ -10,8 +12,29 @@ const TABS = [
   { to: '/progress', label: 'Progress', icon: ChartIcon },
 ]
 
+/**
+ * Finishes a forgotten workout (see finishIdleWorkout): when the app opens, when you come back
+ * to it, and every minute while it's open (timers pause in the background).
+ */
+function useFinishIdleWorkout() {
+  useEffect(() => {
+    const check = () => void finishIdleWorkout()
+    const onShow = () => {
+      if (document.visibilityState === 'visible') check()
+    }
+    check()
+    document.addEventListener('visibilitychange', onShow)
+    const timer = setInterval(check, 60_000)
+    return () => {
+      document.removeEventListener('visibilitychange', onShow)
+      clearInterval(timer)
+    }
+  }, [])
+}
+
 export function AppLayout() {
   const settings = useSettings()
+  useFinishIdleWorkout()
   // First open: ask the setup questions before anything else.
   if (settings && !settings.setup_completed_at) return <Navigate to="/setup" replace />
   return (

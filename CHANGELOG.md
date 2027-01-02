@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Added
+
+- A workout you forget to finish finishes itself after 30 minutes without a set ticked off, at
+  the time of its last set. One with no sets ticked off at all is discarded.
+
+### Changed
+
+- The passport's count at the top (for example "46 of 87 stamps") now leaves out the Stamp
+  collection stamps, like End of the line does, so the two agree.
+- The Marathon line stamp now needs two hours of training all along, with never more than 10
+  minutes between sets: a workout you forgot to finish no longer earns it.
+
 ## [1.15.0] - 2026-12-29
 
 ### Added
